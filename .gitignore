@@ -1,0 +1,9 @@
+dist/
+site.tar.gz
+.local/
+
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
