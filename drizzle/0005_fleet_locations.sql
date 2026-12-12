@@ -1,0 +1,1 @@
+CREATE TABLE fleet_locations (id TEXT PRIMARY KEY, trip_id TEXT NOT NULL, vehicle_id TEXT NOT NULL, source TEXT NOT NULL, captured_at TEXT NOT NULL, received_at TEXT NOT NULL, actor TEXT NOT NULL, payload_enc TEXT NOT NULL);

@@ -1,0 +1,1 @@
+CREATE TABLE sms_outbox (id TEXT PRIMARY KEY, visit_id TEXT NOT NULL UNIQUE, host_id TEXT NOT NULL, to_number TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, status TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'sandbox', provider_id TEXT, attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, last_error TEXT NOT NULL DEFAULT '');
