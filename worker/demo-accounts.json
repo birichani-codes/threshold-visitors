@@ -1,0 +1,65 @@
+[
+  {
+    "id": "demo-admin",
+    "email": "admin@minib.example",
+    "name": "Administrator",
+    "role": "admin",
+    "host_id": null,
+    "salt": "e0a5db6b123a00c93184949625ca1668",
+    "password_hash": "efef64df58b4ff2ae5fc32c47c7b8dc6f370c286ba9933338ffac22e051a41f6"
+  },
+  {
+    "id": "demo-supervisor",
+    "email": "supervisor@minib.example",
+    "name": "Security supervisor",
+    "role": "supervisor",
+    "host_id": null,
+    "salt": "a7286c07f60d8f351979714b098647e5",
+    "password_hash": "2f210f3c664a405a027e7473f0464c3028103d4f4089449a44095de2e93003ef"
+  },
+  {
+    "id": "demo-security",
+    "email": "security@minib.example",
+    "name": "Security officer",
+    "role": "security",
+    "host_id": null,
+    "salt": "d5b91ff8c3d54093cab7c63a7d0839f0",
+    "password_hash": "677930273285506aaba96f0cdd384dace27a593d2bcc890975559b0886daf077"
+  },
+  {
+    "id": "demo-reception",
+    "email": "reception@minib.example",
+    "name": "Reception officer",
+    "role": "reception",
+    "host_id": null,
+    "salt": "d9ad2165d56c349dc0d37c090219b31c",
+    "password_hash": "13249eae0a7f88e679e6fdd2b1e9ffa9c663fe8b7f12752a84a38bcc11813c88"
+  },
+  {
+    "id": "demo-host",
+    "email": "host@minib.example",
+    "name": "Jane Mwangi",
+    "role": "host",
+    "host_id": "p1",
+    "salt": "11f29d6a91a5ef8bca6f644776ab9f37",
+    "password_hash": "3c50275eb48969ea4557153671a48c2b63973075dca8a71b2ca783a99f1ba9e3"
+  },
+  {
+    "id": "demo-fleet",
+    "email": "fleet@minib.example",
+    "name": "Fleet officer",
+    "role": "fleet",
+    "host_id": null,
+    "salt": "46c247a71cd4debbc167259fa7849f9f",
+    "password_hash": "965588495bda44ae48a9671069ab4a46ad6bac8a9991e8bd3ad900df7f9002f2"
+  },
+  {
+    "id": "demo-management",
+    "email": "management@minib.example",
+    "name": "Management",
+    "role": "management",
+    "host_id": null,
+    "salt": "5978fed286b2cea98696396d5f417ce8",
+    "password_hash": "2c514cca259b28f99cdc4ad01e4215dd985e952229419c2bbd35444ae95115ec"
+  }
+]

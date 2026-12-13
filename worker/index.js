@@ -51,11 +51,18 @@ async function registerArrival(env,input,actor,ctx){
  if(message.status==='Queued'&&settings.autoSend){const task=sendSms(env,id).catch(()=>{});if(ctx?.waitUntil)ctx.waitUntil(task);else await task;}
  return {...snapshot,visitId:id};
 }
-async function updateWorkspace(env,input){
+async function updateWorkspace(env,input,user){
  const previous=await load(env);checkedRevision(previous,input);if(!validate(input.data))throw new ApiError(400,'Some records contain invalid or missing details.');const next=input.data;
+ if(user.role!=='admin'&&(JSON.stringify(next.people)!==JSON.stringify(previous.data.people)||JSON.stringify(next.rooms)!==JSON.stringify(previous.data.rooms)))throw new ApiError(403,'Only administrators can edit personnel and rooms.');
+ if(previous.data.people.some(p=>!next.people.some(x=>x.id===p.id))||previous.data.rooms.some(r=>!next.rooms.some(x=>x.id===r.id)))throw new ApiError(400,'Existing personnel and rooms cannot be removed.');
+ if(JSON.stringify(next.messages)!==JSON.stringify(previous.data.messages))throw new ApiError(400,'Notification history cannot be edited.');
+ next.audit=[{id:crypto.randomUUID(),text:'Reception records updated',at:new Date().toISOString(),actor:user.email},...previous.data.audit];
  const allowed={Waiting:['Waiting','Inside','Cancelled'],Inside:['Inside','Departed'],Departed:['Departed'],Cancelled:['Cancelled']};
  if(next.visits.length!==previous.data.visits.length)throw new ApiError(400,'Use the registration form to add visitors. Existing visits cannot be removed.');
- for(const old of previous.data.visits){const v=next.visits.find(x=>x.id===old.id);if(v&&['documentNumber','nationalId','nationalID','idNumber'].some(k=>k in v))throw new ApiError(400,'Full identification must only be entered in the secure registration form.');if(!v||!allowed[old.status].includes(v.status))throw new ApiError(400,'Invalid visit status transition.');for(const key of ['arrival','hostName','roomName','host','name','phone','plate','transport','expiresAt','documentType','identityMasked','documentExpiry','identityChecked','identityCheckedBy','identityCheckedAt','exceptionReason','noticeGiven','reference','requestId'])if(v[key]!==old[key])throw new ApiError(400,'Original visit and identity details must be preserved.');if(old.identityEnc)v.identityEnc=old.identityEnc;else delete v.identityEnc;
+ for(const old of previous.data.visits){const v=next.visits.find(x=>x.id===old.id);if(v&&Object.keys(v).some(k=>!Object.keys(old).includes(k)&&!['response','responseNote','responseAt','admitted','departure','cancelledAt'].includes(k)))throw new ApiError(400,'Unexpected visit fields.');if(v&&['documentNumber','nationalId','nationalID','idNumber'].some(k=>k in v))throw new ApiError(400,'Full identification must only be entered in the secure registration form.');if(!v||!allowed[old.status].includes(v.status))throw new ApiError(400,'Invalid visit status transition.');for(const key of ['arrival','hostName','roomName','host','name','phone','plate','transport','expiresAt','documentType','identityMasked','documentExpiry','identityChecked','identityCheckedBy','identityCheckedAt','exceptionReason','noticeGiven','reference','requestId'])if(v[key]!==old[key])throw new ApiError(400,'Original visit and identity details must be preserved.');if(old.identityEnc)v.identityEnc=old.identityEnc;else delete v.identityEnc;
+  for(const k of ['admitted','departure','cancelledAt'])if(v.status===old.status&&v[k]!==old[k])throw new ApiError(400,'Recorded gate times cannot be edited.');
+  if(v.response===old.response&&(v.responseAt!==old.responseAt||v.responseNote!==old.responseNote))throw new ApiError(400,'Use a host response action to change instructions.');
+  if(v.response!==old.response){if(!['Approved','Please wait','Unavailable','Declined'].includes(v.response)||old.status!=='Waiting')throw new ApiError(400,'Invalid host response.');v.responseAt=new Date().toISOString();v.responseNote=optional(v.responseNote,'Response note',300);}
   if(old.status==='Waiting'&&v.status==='Inside'){if(v.response!=='Approved')throw new ApiError(400,'Record an approved host response before admission.');if(old.expiresAt&&Date.parse(old.expiresAt)<=Date.now())throw new ApiError(400,'This visitor pass has expired. Extend it before admission.');if(old.documentExpiry&&old.documentExpiry<dateKE(new Date()))throw new ApiError(400,'The identification document has expired. Register a new visit with current identification.');v.admitted=new Date().toISOString();}
   if(old.status==='Inside'&&v.status==='Departed')v.departure=new Date().toISOString();
   if(old.status==='Waiting'&&v.status==='Cancelled')v.cancelledAt=new Date().toISOString();
@@ -65,15 +72,27 @@ async function updateWorkspace(env,input){
 }
 export default {async fetch(request,env,ctx){
  const url=new URL(request.url);if(url.pathname.startsWith('/api/')){
-  const actor=request.headers.get('oai-authenticated-user-email')||request.headers.get('oai-authenticated-user-id');if(!request.headers.get('oai-authenticated-user-id'))return json({error:'Sign in with ChatGPT to access this private workspace.'},401);
+  const scope=request.headers.get('oai-authenticated-user-id');if(!scope)return json({error:'Sign in with ChatGPT to access this private workspace.'},401);
   if(!env.DB)return json({error:'Database is not available. Please try again shortly.'},503);
   try{
    if(request.method!=='GET'&&request.headers.get('Origin')!==url.origin)throw new ApiError(403,'Invalid request origin.');
-   const path=url.pathname;
+   const path=url.pathname;await seedStaff(env);const user=await staffSession(request,env,scope);
+   const auth=await authRoute(request,env,scope,path,user);if(auth)return auth;
+   if(!user)throw new ApiError(401,'Staff login required.');const actor=user.email;
+   if(path==='/api/workspace'&&request.method==='GET')return json(staffSnapshot(await load(env),user));
+   if(path==='/api/workspace'&&request.method==='PUT')requireStaffRole(user,['admin','supervisor','security','reception']);
+   if(path==='/api/visits'&&request.method==='POST')requireStaffRole(user,['admin','supervisor','security','reception']);
+   if(path.startsWith('/api/fleet')){requireStaffRole(user,['admin','supervisor','security','reception','fleet','management']);if(request.method!=='GET'){requireStaffRole(user,['admin','supervisor','security','reception','fleet']);if(/^\/api\/fleet\/(vehicles|drivers)(\/[^/]+)?$/.test(path))requireStaffRole(user,['admin','supervisor','fleet']);}}
+   if(path.startsWith('/api/sms')){requireStaffRole(user,['admin','supervisor','security','reception']);if(path==='/api/sms/settings'&&request.method==='POST')requireStaffRole(user,['admin']);}
+   if(path==='/api/system-events')requireStaffRole(user,['admin','supervisor']);
+   const visitPath=path.match(/^\/api\/visits\/([^/]+)\/(checkout|pass|identity|extend|response)$/);
+   if(visitPath){requireStaffRole(user,['admin','supervisor','security','reception','host','management']);const visit=(await load(env)).data.visits.find(v=>v.id===visitPath[1]);if(!visit||user.role==='host'&&visit.host!==user.host_id)throw new ApiError(404,'Visit not found.');const op=visitPath[2];if(['identity','extend'].includes(op))requireStaffRole(user,['admin','supervisor']);if(op==='checkout')requireStaffRole(user,['admin','supervisor','security','reception']);
+    if(op==='response'&&request.method==='POST'){requireStaffRole(user,['admin','supervisor','security','reception','host']);const b=await inputJson(request,2000),previous=await load(env);checkedRevision(previous,b);const v=previous.data.visits.find(v=>v.id===visitPath[1]);if(v.status!=='Waiting'||!['Approved','Please wait','Unavailable','Declined'].includes(b.response))throw new ApiError(400,'Only waiting visits can receive a host response.');v.response=b.response;v.responseNote=optional(b.note,'Response note',300);v.responseAt=new Date().toISOString();previous.data.audit.unshift({id:crypto.randomUUID(),text:'Host response recorded for '+v.name,at:v.responseAt,actor});return json(staffSnapshot(await persist(env,previous,previous.data),user));}}
+
    if(path.startsWith('/api/fleet'))return json(await fleetRoute(env,path,request.method,request.method==='GET'?null:await inputJson(request,100000),actor));
    if(path==='/api/workspace'&&request.method==='GET')return json(publicSnapshot(await load(env)));
-   if(path==='/api/workspace'&&request.method==='PUT')return json(await updateWorkspace(env,await inputJson(request)));
-   if(path==='/api/visits'&&request.method==='POST')return json(await registerArrival(env,await inputJson(request,12000),actor,ctx),201);
+   if(path==='/api/workspace'&&request.method==='PUT')return json(await updateWorkspace(env,await inputJson(request),user));
+   if(path==='/api/visits'&&request.method==='POST'){const b=await inputJson(request,12000);if(b.documentType==='Approved exception')requireStaffRole(user,['admin','supervisor']);return json(await registerArrival(env,b,actor,ctx),201);}
    const checkout=path.match(/^\/api\/visits\/([^/]+)\/checkout$/);if(checkout&&request.method==='POST')return json(await checkoutVisit(env,checkout[1],await inputJson(request,1000),actor));
    const pass=path.match(/^\/api\/visits\/([^/]+)\/pass$/);if(pass&&request.method==='GET'){const v=(await load(env)).data.visits.find(v=>v.id===pass[1]);if(!v)throw new ApiError(404,'Visit not found.');return json(visitorPass(v));}
    if(path==='/api/sms/settings'&&request.method==='GET')return json(await publicSmsSettings(env));
