@@ -51,7 +51,7 @@ test('location reports encrypt coordinates, retain provenance and cannot change 
  const s=await setup(),{id}=await depart(s),previous=await snapshot(s.env);
  const report={source:'Manual report',latitude:-1.23456,longitude:36.78901,capturedAt:new Date().toISOString(),note:'Fictional QA coordinate'};
  let r=await call(s.env,base+'/trips/'+id+'/locations','POST',report);assert.equal(r.status,200);
- const raw=s.env.db.prepare('SELECT * FROM fleet_locations').get();assert.ok(!raw.payload_enc.includes('36.78901'));assert.ok(!raw.payload_enc.includes('Fictional'));assert.equal(raw.actor,'test-user');
+ const raw=s.env.db.prepare('SELECT * FROM fleet_locations').get();assert.ok(!raw.payload_enc.includes('36.78901'));assert.ok(!raw.payload_enc.includes('Fictional'));assert.equal(raw.actor,'admin@minib.example');
  const next=await snapshot(s.env);assert.equal(next.revision,previous.revision);assert.equal(next.data.vehicles[0].gatePosition,'Outside');assert.equal(next.locations[0].source,'Manual report');assert.equal(next.locations[0].latitude,report.latitude);assert.ok(next.locations[0].receivedAt);assert.equal(next.provider.connected,false);
  const trail=await call(s.env,base+'/trips/'+id+'/locations');assert.equal(trail.body.points.length,1);assert.equal(trail.body.points[0].note,report.note);
  assert.equal((await call(s.env,base+'/trips/'+id+'/locations','POST',report)).status,429);

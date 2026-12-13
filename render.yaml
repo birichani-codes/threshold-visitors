@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: threshold-visitors
+    runtime: node
+    plan: free
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 24.24.0
+      - key: DEMO_MODE
+        value: 'true'
+      - key: DATA_ENCRYPTION_KEY
+        sync: false

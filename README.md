@@ -30,7 +30,7 @@ SMS text contains visitor name, room, host and visit reference. It excludes docu
 
 Existing records remain readable and do not acquire invented IDs or document expiry dates. New registrations use a dedicated server endpoint; directory and visit-status edits preserve existing encrypted identity and original destination. Visit creation and outbox insertion are one D1 transaction. Server-generated admission/departure times replace client timestamps.
 
-`workspace` retains the original snapshot format. Additive schema migrations create encrypted SMS configuration, an SMS outbox, and separate security events. Full-ID access logs cannot be overwritten through the workspace endpoint. Operational history remains a basic activity record, not a tamper-proof audit system. The current site audience is owner-only; separate staff roles and automated retention are future work.
+`workspace` retains the original snapshot format. Additive schema migrations create encrypted SMS configuration, an SMS outbox, and separate security events. Full-ID access logs cannot be overwritten through the workspace endpoint. Operational history remains a basic activity record, not a tamper-proof audit system. The current site audience is owner-only; automated retention remains future work; staff roles are described below.
 
 ## Development
 
@@ -66,10 +66,44 @@ GPS device/provider integration is pending provider details. Open trips support 
 
 Coordinates, accuracy and report notes are encrypted at rest with the existing data key. Reports retain source, capture time, receipt time and submitting identity. Phone updates are at most once per 30 seconds. Recent phone updates are distinguished from last reported positions and manual reports. Trip trails show up to 120 reported points; connecting lines do not establish the actual road route. Location never closes a trip or changes gate position. External maps open only after an explicit coordinate-sharing link is clicked. No hardware GPS connection, background tracking, geofence alerts or fleet SMS alerts are enabled. Overdue alerts appear in the register while the app refreshes.
 
+## Staff login, registration and roles
+
+The app now requires a staff session in addition to the existing ChatGPT gate on Sites. On Render, the standalone Node adapter supplies a deployment scope and the same staff login/permission checks apply; request headers cannot substitute for a staff session. Registration requests collect name, email, phone, department and job title. Every request starts pending with no workspace access. Only an administrator assigns a role and activates it. Hosts must be linked to active personnel before approval. Account suspension and role changes revoke all sessions; an administrator cannot remove their own access.
+
+Expand **Demo accounts & permissions** on the sign-in page and select an account. All seven use `Threshold@Demo2026!`:
+
+| Email | Role | Access |
+| --- | --- | --- |
+| admin@minib.example | Administrator | All workflows, staff access, directory and SMS configuration |
+| supervisor@minib.example | Security supervisor | Reception, fleet, exceptions, pass extensions, full-ID access and security events |
+| security@minib.example | Security officer | Visitor registration, gate movements, recorded host responses and SMS sends |
+| reception@minib.example | Reception officer | Visitor registration, gate movements, recorded host responses and SMS sends |
+| host@minib.example | Host / employee | Only visitors addressed to Jane Mwangi (personnel p1); approve/decline requests |
+| fleet@minib.example | Fleet officer | Vehicles, drivers, movements and reported locations; no visitor records |
+| management@minib.example | Management | Read-only visitor/fleet reporting; no identification numbers or visitor phones |
+
+Full-ID viewing and identification exceptions require an administrator or security supervisor. Full-ID viewing requires a reason and creates a separate security event. Personnel/room edits and SMS credential configuration require an administrator. Server checks apply to direct API requests independently of visible menus. Mutations stamp the authenticated staff email; clients cannot rewrite gate times or audit attribution.
+
+Passwords use individually salted PBKDF2-SHA256 at 100,000 iterations. Sessions expire after eight hours; only random-token hashes are stored. Cookies are HttpOnly and SameSite=Strict, with Secure on HTTPS. Five failed login attempts throttle the email for 15 minutes. Logout revokes the current session and clears the visible workspace.
+
+**Password recovery:** the user submits a request; an administrator verifies the account owner and issues a reset link under Staff access. Links expire after 30 minutes, work once and revoke all sessions on use. Email delivery is not integrated; the UI never claims an email was sent. Share links only through an approved channel. MFA and email ownership verification are not implemented.
+
+Demo accounts are intentional shared test identities. Use sample data while `DEMO_MODE=true` (the default). To prepare for real staff: register and approve a real administrator, then set `DEMO_MODE=false`. That hides the demo chooser and prevents all demo accounts and their existing sessions from authenticating; it does not reset or erase their records. The fixtures seed missing accounts only and never overwrite existing passwords or access changes. Mini/B Operations still has a separate staff database and sessions.
+
+## Render setup
+
+Use Node 24, build `npm run build`, start `npm start`, health path `/healthz`, and the Free instance for the prototype. The included `render.yaml` uses those settings. The former `npm run dev -- --host 0.0.0.0 --port $PORT` command also starts the authenticated adapter now, but `npm start` avoids rebuilding at startup.
+
+Add `DATA_ENCRYPTION_KEY` as a fixed 64-character hexadecimal secret in Render. Generate it once on your computer with:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Keep the same key across restarts. Do not commit it. If moving an existing database, retain its original key rather than generating another; this release does not migrate the hosted Sites database to Render. `RENDER_EXTERNAL_URL` supplies the trusted HTTPS origin; set `APP_ORIGIN` for a custom domain. The service binds to `0.0.0.0` and `$PORT`. Render/production startup fails if the key is missing rather than silently generating one. Local development retains its existing local key and database.
+
+`DATABASE_PATH` defaults to `.local/preview.sqlite`. Free Render files can be replaced on restart/deployment, resetting accounts and records. Durable records require a paid persistent disk (or a future external database adapter); no paid resources are provisioned. Use a single process/instance for the SQLite adapter. Existing Sites data, encryption and audience are retained on Sites.
+
 ## Relationship to Mini/B Operations
 
-Threshold is the visitor reception and company vehicle application for the same organization as [Mini/B Operations](https://github.com/birichani-codes/minib-operations). Mini/B Operations covers department work, security cases and management reporting. This repository remains a separate application.
-
-Future alignment can reuse the organization branding, department names, client/site terminology, staff access model and management report conventions. Neither application currently shares staff accounts, sessions or a live database with the other. Linking those records requires an explicit integration; matching names alone does not synchronize data.
-
-This export includes source, sample fixtures and tests. It excludes live records, stored identification, location history, SMS provider credentials, encryption keys and session data.
+Threshold serves the same organization as [Mini/B Operations](https://github.com/birichani-codes/minib-operations), using Mini/B branding and a compatible staff role approach. Threshold handles visitors, hosts, identification and vehicle movements; Operations handles department work, security cases and management reports. They retain separate staff accounts, sessions and databases. Live directory synchronization and shared sign-in are not implemented.
