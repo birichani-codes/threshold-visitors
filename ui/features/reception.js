@@ -3,8 +3,8 @@ function noteReceptionSync(){receptionLastSync=new Date();const label=$('#sync-s
 function receptionRefreshAllowed(){return !!state&&!busy&&!document.hidden&&!$('#dialog').open&&!printingPass&&['dashboard','visitors'].includes(page);}
 async function refreshReception(manual=false){
  if(receptionRefreshing||!receptionRefreshAllowed()||(!manual&&['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)))return false;
- const requestedPage=page;receptionRefreshing=true;
- try{const snapshot=await api('/api/workspace');if(!receptionRefreshAllowed()||page!==requestedPage||(!manual&&['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))||snapshot.revision<revision)return false;const top=window.scrollY;state=snapshot.data;revision=snapshot.revision;render();window.scrollTo({top,behavior:'instant'});noteReceptionSync();$('#save-state').textContent='Live register · Refreshes every 30 seconds · EAT';if(manual)toast('Reception register refreshed.');return true;}
+ const staff=typeof currentStaff==='undefined'?null:currentStaff;const requestedPage=page;receptionRefreshing=true;
+ try{const snapshot=await api('/api/workspace');if(staff!==(typeof currentStaff==='undefined'?null:currentStaff)||!receptionRefreshAllowed()||page!==requestedPage||(!manual&&['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))||snapshot.revision<revision)return false;const top=window.scrollY;state=snapshot.data;revision=snapshot.revision;render();window.scrollTo({top,behavior:'instant'});noteReceptionSync();$('#save-state').textContent='Live register · Refreshes every 30 seconds · EAT';if(manual)toast('Reception register refreshed.');return true;}
  catch(error){$('#save-state').textContent='Refresh failed · Displayed records may be out of date';if(manual)toast(error.message);return false;}finally{receptionRefreshing=false;}
 }
 function quickCheckout(id){const visit=state.visits.find(v=>v.id===id);if(!visit){toast('Visit not found. Refresh the register.');return;}if(visit.status!=='Inside'){toast('This visitor is not recorded inside.');return;}
