@@ -1,7 +1,8 @@
 class ApiError extends Error {constructor(status,message){super(message);this.status=status;}}
 const encoder=new TextEncoder(),decoder=new TextDecoder();
 async function encryptionKey(env){if(!/^[a-f0-9]{64}$/i.test(env.DATA_ENCRYPTION_KEY||''))throw new ApiError(503,'Secure storage is not configured. Contact the administrator.');return crypto.subtle.importKey('raw',Uint8Array.from(env.DATA_ENCRYPTION_KEY.match(/../g),h=>parseInt(h,16)),{name:'AES-GCM'},false,['encrypt','decrypt']);}
-async function seal(env,value){const iv=crypto.getRandomValues(new Uint8Array(12));const bytes=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await encryptionKey(env),encoder.encode(value)));return btoa(String.fromCharCode(...iv))+'.'+btoa(String.fromCharCode(...bytes));}
+function bytesBase64(bytes){let text='';for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(text);}
+async function seal(env,value){const iv=crypto.getRandomValues(new Uint8Array(12));const bytes=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await encryptionKey(env),encoder.encode(value)));return btoa(String.fromCharCode(...iv))+'.'+bytesBase64(bytes);}
 async function unseal(env,value){const [a,b]=value.split('.');return decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:Uint8Array.from(atob(a),x=>x.charCodeAt(0))},await encryptionKey(env),Uint8Array.from(atob(b),x=>x.charCodeAt(0))));}
 const masked=value=>'•••• '+value.slice(-4);
 const dateKE=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));

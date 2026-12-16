@@ -1,8 +1,8 @@
-async function checkoutVisit(env,id,input,actor){
+async function checkoutVisit(env,id,input,actor,duty=null){
  const previous=await load(env),visit=previous.data.visits.find(v=>v.id===id);if(!visit)throw new ApiError(404,'Visit not found.');
  if(visit.status==='Departed')return {...publicSnapshot(previous),alreadyCheckedOut:true};
  checkedRevision(previous,input);if(visit.status!=='Inside')throw new ApiError(409,'Only visitors recorded inside can be checked out.');
- const at=new Date().toISOString();visit.status='Departed';visit.departure=at;
+ const at=new Date().toISOString();visit.status='Departed';visit.departure=at;if(duty)visit.departureDuty=duty;
  previous.data.audit.unshift({id:crypto.randomUUID(),text:'Checked out '+visit.name+' · Room '+visit.roomName,at,actor});
  return persist(env,previous,previous.data);
 }

@@ -6,7 +6,7 @@ function fleetEvent(data,actor,vehicle,action,details={}){data.events.unshift({i
 const plateKey=value=>value.toUpperCase().replace(/[\s-]/g,'');
 function optionalOdometer(value){if(value===null||value===undefined||value==='')return null;if(typeof value!=='number'||!Number.isFinite(value)||value<0||value>10000000)throw new ApiError(400,'Odometer must be a valid non-negative kilometre reading.');return value;}
 async function fleetOverview(env){const snapshot=await fleetLoad(env);const rows=await env.DB.prepare('SELECT l.* FROM fleet_locations l WHERE l.id = (SELECT x.id FROM fleet_locations x WHERE x.vehicle_id = l.vehicle_id ORDER BY x.received_at DESC, x.id DESC LIMIT 1)').all();const locations=await Promise.all(rows.results.map(async row=>({...JSON.parse(await unseal(env,row.payload_enc)),id:row.id,vehicleId:row.vehicle_id,tripId:row.trip_id,source:row.source,capturedAt:row.captured_at,receivedAt:row.received_at})));return {...snapshot,locations,provider:{connected:false,label:'Awaiting GPS provider details'}};}
-async function fleetCommand(env,operation,id,input,actor){
+async function fleetCommand(env,operation,id,input,actor,context={}){
  const snapshot=await fleetLoad(env),data=structuredClone(snapshot.data),at=new Date().toISOString();
  const vehicle=()=>{const v=data.vehicles.find(v=>v.id===id);if(!v)throw new ApiError(404,'Company vehicle not found.');return v;};
  const trip=()=>{const t=data.trips.find(t=>t.id===id);if(!t)throw new ApiError(404,'Trip not found.');return t;};
@@ -21,13 +21,13 @@ async function fleetCommand(env,operation,id,input,actor){
   if(!['Available','Maintenance','Inactive'].includes(input.condition))throw new ApiError(400,'Select an operating condition.');
   const odometer=optionalOdometer(input.odometer);if(old&&old.odometer!==null&&odometer!==null&&odometer<old.odometer)throw new ApiError(400,'The odometer cannot be reduced.');
   if(!old&&!['Inside','Outside','Unknown'].includes(input.gatePosition))throw new ApiError(400,'Confirm the vehicle’s initial gate position.');
-  const v={id:old?.id||crypto.randomUUID(),plate,plateKey:plateKey(plate),makeModel:required(input.makeModel,'Make / model'),colour:optional(input.colour,'Colour',50),type:required(input.type,'Vehicle type',30),department:required(input.department,'Department'),authorizedDriverIds:authorized,condition:input.condition,odometer:open?old.odometer:(odometer??old?.odometer??null),gatePosition:old?.gatePosition||input.gatePosition,lastGateAt:old?.lastGateAt||at,createdAt:old?.createdAt||at,updatedAt:at};
+  const v={id:old?.id||crypto.randomUUID(),locationId:old?.locationId||context.locationId||'main',plate,plateKey:plateKey(plate),makeModel:required(input.makeModel,'Make / model'),colour:optional(input.colour,'Colour',50),type:required(input.type,'Vehicle type',30),department:required(input.department,'Department'),authorizedDriverIds:authorized,condition:input.condition,odometer:open?old.odometer:(odometer??old?.odometer??null),gatePosition:old?.gatePosition||input.gatePosition,lastGateAt:old?.lastGateAt||at,createdAt:old?.createdAt||at,updatedAt:at};
   if(old)data.vehicles[data.vehicles.indexOf(old)]=v;else data.vehicles.push(v);fleetEvent(data,actor,v,old?'Vehicle details updated':'Initial position recorded',{position:v.gatePosition});
  }else if(operation==='driver'){
   const old=id?data.drivers.find(d=>d.id===id):null;if(id&&!old)throw new ApiError(404,'Driver not found.');if(typeof input.active!=='boolean')throw new ApiError(400,'Set driver active status.');
   const phone=optional(input.phone,'Driver contact',25);if(phone&&!normalizedPhone(phone))throw new ApiError(400,'Enter a valid driver phone number.');
   const staffRef=optional(input.staffRef,'Staff reference',80);if(staffRef&&data.drivers.some(d=>d.id!==id&&d.staffRef?.toLowerCase()===staffRef.toLowerCase()))throw new ApiError(409,'This staff reference is already registered.');
-  const d={id:old?.id||crypto.randomUUID(),name:required(input.name,'Driver name'),staffRef,phone:phone?normalizedPhone(phone):'',active:input.active,createdAt:old?.createdAt||at};if(old)data.drivers[data.drivers.indexOf(old)]=d;else data.drivers.push(d);
+  const d={id:old?.id||crypto.randomUUID(),locationId:old?.locationId||context.locationId||'main',name:required(input.name,'Driver name'),staffRef,phone:phone?normalizedPhone(phone):'',active:input.active,createdAt:old?.createdAt||at};if(old)data.drivers[data.drivers.indexOf(old)]=d;else data.drivers.push(d);
   data.events.unshift({id:crypto.randomUUID(),action:old?'Driver details updated':'Driver registered',driverName:d.name,driverId:d.id,at,actor});
  }else if(operation==='depart'){
   const v=vehicle();if(v.condition!=='Available')throw new ApiError(409,'This vehicle is unavailable for departure.');if(v.gatePosition!=='Inside'||data.trips.some(t=>t.vehicleId===v.id&&!t.returnedAt))throw new ApiError(409,'Only a vehicle confirmed inside can start a new trip.');
@@ -35,15 +35,15 @@ async function fleetCommand(env,operation,id,input,actor){
   const expected=new Date(input.expectedReturn);if(!Number.isFinite(expected.getTime())||expected.getTime()<=Date.now()||expected.getTime()>Date.now()+30*86400000)throw new ApiError(400,'Expected return must be in the next 30 days.');if(input.authorizationConfirmed!==true)throw new ApiError(400,'Confirm departure authorization.');
   const start=optionalOdometer(input.odometer);if(v.odometer!==null&&start!==null&&start<v.odometer)throw new ApiError(400,'Departure odometer cannot be lower than the recorded reading.');
   const requestId=input.requestId||crypto.randomUUID();if(!/^[a-f0-9-]{36}$/i.test(requestId))throw new ApiError(400,'Invalid trip reference.');
-  const t={id:requestId,vehicleId:v.id,plate:v.plate,driverId:d.id,driverName:d.name,department:v.department,destination:required(input.destination,'Destination',150),purpose:required(input.purpose,'Trip purpose',300),authorizedBy:required(input.authorizedBy,'Authorizing person'),departureAt:at,expectedReturn:expected.toISOString(),returnedAt:null,startOdometer:start??v.odometer,endOdometer:null,departureBy:actor};
+  const t={id:requestId,locationId:context.locationId||'main',departureDuty:context.duty||null,vehicleId:v.id,plate:v.plate,driverId:d.id,driverName:d.name,department:v.department,destination:required(input.destination,'Destination',150),purpose:required(input.purpose,'Trip purpose',300),authorizedBy:required(input.authorizedBy,'Authorizing person'),departureAt:at,expectedReturn:expected.toISOString(),returnedAt:null,startOdometer:start??v.odometer,endOdometer:null,departureBy:actor};
   data.trips.unshift(t);v.gatePosition='Outside';v.lastGateAt=at;if(start!==null)v.odometer=start;fleetEvent(data,actor,v,'Departure recorded',{tripId:t.id,driverName:d.name,destination:t.destination});tripId=t.id;
  }else if(operation==='return'||operation==='initial-return'){
   const t=operation==='return'?trip():null,v=t?data.vehicles.find(v=>v.id===t.vehicleId):vehicle();if(!v)throw new ApiError(404,'Vehicle not found.');if(operation==='initial-return'&&data.trips.some(t=>t.vehicleId===v.id&&!t.returnedAt))throw new ApiError(409,'Close the active trip to record this return.');if(v.gatePosition==='Inside')throw new ApiError(409,'This vehicle is already recorded inside.');
   const driver=data.drivers.find(d=>d.id===input.driverId);if(!driver)throw new ApiError(400,'Select the actual returning driver.');const note=optional(input.note,'Return note',300);if((!driver.active||!v.authorizedDriverIds.includes(driver.id))&&driver.id!==t?.driverId&&!note)throw new ApiError(400,'Record a reason when the returning driver is not currently authorized.');
   const end=optionalOdometer(input.odometer),baseline=t?.startOdometer??v.odometer;if(end!==null&&baseline!==null&&end<baseline)throw new ApiError(400,'Return odometer cannot be lower than the departure reading.');
-  if(t){t.returnedAt=at;t.endOdometer=end;t.returnDriverId=driver.id;t.returnDriverName=driver.name;t.returnNote=note;t.returnBy=actor;}v.gatePosition='Inside';v.lastGateAt=at;if(end!==null)v.odometer=end;fleetEvent(data,actor,v,'Return recorded',{tripId:t?.id||null,driverName:driver.name,note:note||(!t?'Initial outside position closed':'')});
+  if(t){t.returnedAt=at;t.endOdometer=end;t.returnDriverId=driver.id;t.returnDriverName=driver.name;t.returnNote=note;t.returnBy=actor;t.returnDuty=context.duty||null;}v.gatePosition='Inside';v.lastGateAt=at;if(end!==null)v.odometer=end;fleetEvent(data,actor,v,'Return recorded',{tripId:t?.id||null,driverName:driver.name,note:note||(!t?'Initial outside position closed':'')});
  }else throw new ApiError(404,'Fleet operation not found.');
- return {...await fleetSave(env,snapshot,data),...(tripId?{tripId}:{})};
+ for(const event of data.events)if(event.at===at&&event.actor===actor&&context.duty)event.duty=context.duty;return {...await fleetSave(env,snapshot,data),...(tripId?{tripId}:{})};
 }
 async function fleetLocation(env,tripId,input,actor){
  const snapshot=await fleetLoad(env),trip=snapshot.data.trips.find(t=>t.id===tripId);if(!trip||trip.returnedAt)throw new ApiError(409,'Location updates require an open company vehicle trip.');
@@ -55,12 +55,12 @@ async function fleetLocation(env,tripId,input,actor){
  const encrypted=await seal(env,JSON.stringify({latitude,longitude,accuracy,note}));const id=crypto.randomUUID();const result=await env.DB.prepare('INSERT INTO fleet_locations (id, trip_id, vehicle_id, source, captured_at, received_at, actor, payload_enc) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT id FROM fleet_state WHERE id = 1 AND revision = ?)').bind(id,tripId,trip.vehicleId,input.source,captured.toISOString(),at,actor,encrypted,snapshot.revision).run();if(result.meta.changes!==1)throw new ApiError(409,'The trip changed while saving location. Refresh before continuing.');return {saved:true,receivedAt:at};
 }
 async function fleetTrail(env,tripId){const snapshot=await fleetLoad(env);if(!snapshot.data.trips.some(t=>t.id===tripId))throw new ApiError(404,'Trip not found.');const rows=await env.DB.prepare('SELECT * FROM fleet_locations WHERE trip_id = ? ORDER BY received_at DESC, id DESC LIMIT 120').bind(tripId).all();return {points:await Promise.all(rows.results.map(async row=>({...JSON.parse(await unseal(env,row.payload_enc)),source:row.source,capturedAt:row.captured_at,receivedAt:row.received_at}))),limit:120};}
-async function fleetRoute(env,path,method,input,actor){
+async function fleetRoute(env,path,method,input,actor,context={}){
  if(path==='/api/fleet'&&method==='GET')return fleetOverview(env);
- if(path==='/api/fleet/vehicles'&&method==='POST')return fleetCommand(env,'vehicle',null,input,actor);
- if(path==='/api/fleet/drivers'&&method==='POST')return fleetCommand(env,'driver',null,input,actor);
- let m=path.match(/^\/api\/fleet\/(vehicles|drivers)\/([^/]+)$/);if(m&&method==='PATCH')return fleetCommand(env,m[1]==='vehicles'?'vehicle':'driver',m[2],input,actor);
- m=path.match(/^\/api\/fleet\/vehicles\/([^/]+)\/(depart|arrival)$/);if(m&&method==='POST')return fleetCommand(env,m[2]==='depart'?'depart':'initial-return',m[1],input,actor);
- m=path.match(/^\/api\/fleet\/trips\/([^/]+)\/(return|locations)$/);if(m){if(m[2]==='return'&&method==='POST')return fleetCommand(env,'return',m[1],input,actor);if(m[2]==='locations'&&method==='POST')return fleetLocation(env,m[1],input,actor);if(m[2]==='locations'&&method==='GET')return fleetTrail(env,m[1]);}
+ if(path==='/api/fleet/vehicles'&&method==='POST')return fleetCommand(env,'vehicle',null,input,actor,context);
+ if(path==='/api/fleet/drivers'&&method==='POST')return fleetCommand(env,'driver',null,input,actor,context);
+ let m=path.match(/^\/api\/fleet\/(vehicles|drivers)\/([^/]+)$/);if(m&&method==='PATCH')return fleetCommand(env,m[1]==='vehicles'?'vehicle':'driver',m[2],input,actor,context);
+ m=path.match(/^\/api\/fleet\/vehicles\/([^/]+)\/(depart|arrival)$/);if(m&&method==='POST')return fleetCommand(env,m[2]==='depart'?'depart':'initial-return',m[1],input,actor,context);
+ m=path.match(/^\/api\/fleet\/trips\/([^/]+)\/(return|locations)$/);if(m){if(m[2]==='return'&&method==='POST')return fleetCommand(env,'return',m[1],input,actor,context);if(m[2]==='locations'&&method==='POST')return fleetLocation(env,m[1],input,actor);if(m[2]==='locations'&&method==='GET')return fleetTrail(env,m[1]);}
  throw new ApiError(404,'Fleet route not found.');
 }

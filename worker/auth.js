@@ -4,7 +4,7 @@ const hexAuth=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0'))
 const hashAuth=async value=>hexAuth(await crypto.subtle.digest('SHA-256',encoder.encode(value)));
 async function staffPassword(password,salt){const key=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);return hexAuth(await crypto.subtle.deriveBits({name:'PBKDF2',salt:encoder.encode(salt),iterations:100000,hash:'SHA-256'},key,256));}
 function constantAuth(a,b){let n=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)n|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);return n===0;}
-const publicStaff=u=>({id:u.id,email:u.email,name:u.name,phone:u.phone||'',department:u.department||'',jobTitle:u.job_title||'',role:u.role,hostId:u.host_id||null,status:u.status,createdAt:u.created_at});
+const publicStaff=u=>({id:u.id,email:u.email,name:u.name,phone:u.phone||'',department:u.department||'',jobTitle:u.job_title||'',role:u.role,hostId:u.host_id||null,status:u.status,createdAt:u.created_at,baseRole:u.baseRole||u.role,locationIds:u.locationIds||['main'],delegationId:u.delegationId||null,delegatedUntil:u.delegatedUntil||null});
 function emailAuth(value){const email=required(value,'Email',200).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new ApiError(400,'Enter a valid email address.');return email;}
 function passwordAuth(value){if(typeof value!=='string'||value.length<12||value.length>128)throw new ApiError(400,'Use a password of 12–128 characters.');return value;}
 const demoEnabled=env=>env.DEMO_MODE!=='false';
