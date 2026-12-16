@@ -107,3 +107,8 @@ Keep the same key across restarts. Do not commit it. If moving an existing datab
 ## Relationship to Mini/B Operations
 
 Threshold serves the same organization as [Mini/B Operations](https://github.com/birichani-codes/minib-operations), using Mini/B branding and a compatible staff role approach. Threshold handles visitors, hosts, identification and vehicle movements; Operations handles department work, security cases and management reports. They retain separate staff accounts, sessions and databases. Live directory synchronization and shared sign-in are not implemented.
+
+### Visitor counts and purpose
+New registrations require **Number of visitors** (a whole number from 1 to 1000, including the named visitor or group lead) and **Purpose of visit**: Official, Personal or Other. Other requires a description of up to 500 characters. The server saves canonical purpose fields and protects them and the original headcount from later workspace edits.
+
+A group shares one host, purpose, admission, pass expiry and checkout. The identification record belongs to the named visitor; use separate registrations for individual identification or separate departures. Dashboard and occupancy totals sum people rather than visit records. Visit details, tables, printable passes and CSV exports display the count. Older records count as one named person each; their original purpose text is retained without assigning a category.
