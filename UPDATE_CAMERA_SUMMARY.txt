@@ -1,0 +1,35 @@
+THRESHOLD — CAMERA AND SUMMARY UPDATE
+
+This complete package includes GATE A/B/C, people on foot, cars, motorbikes,
+bicycles, security duty, watchlists, deliveries and goods offloading.
+
+NEW: camera capture with preview, retake/remove and file upload fallback;
+Summary navigation with date/location/gate filters, period activity, current
+occupancy and duty, CSV export, and browser Print / Save PDF.
+
+UPDATE YOUR EXISTING PROJECT
+1. Stop the app with Ctrl+C. Back up your existing project first.
+2. Copy ui, worker, scripts, tests, drizzle and README.md into your existing
+   threshold-github folder, replacing source files.
+3. KEEP .local (including its encryption key/database), .git and .gitignore.
+   No existing data or keys are included in this package.
+4. In the project terminal (Node.js 24.x):
+   node scripts/build.mjs
+   npm test
+   npm start
+5. Open http://127.0.0.1:5173, then refresh the browser.
+   Do not use localhost unless APP_ORIGIN is configured for that origin.
+
+Database migrations apply on startup. Do not delete .local or regenerate its key.
+Camera requires HTTPS or this local address and browser permission. Use Open
+camera, take a photo, then submit the form to save. Use an uploaded image if a
+camera is unavailable. Confirm actual capture on your intended device.
+
+Summary: select dates/location/gate and click Update summary. Period counts use
+East Africa time. Current occupancy and pending work reflect NOW, regardless
+of report dates. CSV and Print / Save PDF are available on the Summary page.
+
+Demo admin: admin@minib.example
+Demo password: Threshold@Demo2026!
+All 73 automated tests passed. The physical device camera was not tested here.
+This ZIP is source, not a Git clone; it has not been pushed to GitHub.

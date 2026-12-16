@@ -34,5 +34,5 @@ Checkout lets you select the actual exit gate.
 Demo administrator: admin@minib.example
 Demo password: Threshold@Demo2026!
 
-Node.js 24.x required. All 66 automated tests passed for this package.
+Node.js 24.x required. All 73 automated tests passed for this package.
 This ZIP is updated source, not a Git clone. Push from your existing clone.

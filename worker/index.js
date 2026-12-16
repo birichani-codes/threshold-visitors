@@ -86,6 +86,7 @@ export default {async fetch(request,env,ctx){
    const path=url.pathname;await seedStaff(env);const user=await opsUser(env,await staffSession(request,env,scope));
    const auth=await authRoute(request,env,scope,path,user);if(auth)return auth;
    if(!user)throw new ApiError(401,'Staff login required.');const actor=user.email;
+   if(path==='/api/security/summary'&&request.method==='GET')return json(await dailySummary(env,user,url));
    if(path.startsWith('/api/security/'))return json(await opsRoute(env,user,path,request.method,request.method==='GET'?null:await inputJson(request,700000),url));
    if(path==='/api/workspace'&&request.method==='GET')return json(opsScopeWorkspace(await load(env),user));
    if(path==='/api/workspace'&&request.method==='PUT')requireStaffRole(user,['admin','supervisor','security','reception']);
@@ -113,5 +114,5 @@ export default {async fetch(request,env,ctx){
    return json({error:'Not found'},404);
   }catch(error){return json({error:error instanceof ApiError?error.message:'Unable to complete this request. Please retry.'},error instanceof ApiError?error.status:500);}
  }
- if(url.pathname==='/favicon.ico')return new Response(null,{status:204});if(url.pathname!=='/')return new Response('Not found',{status:404,headers});return new Response(HTML,{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self' https://chatgpt.com; base-uri 'self'; form-action 'self'"}});
+ if(url.pathname==='/favicon.ico')return new Response(null,{status:204});if(url.pathname!=='/')return new Response('Not found',{status:404,headers});return new Response(HTML,{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self' https://chatgpt.com; base-uri 'self'; form-action 'self'"}});
 }};
