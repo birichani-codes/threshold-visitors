@@ -11,5 +11,5 @@ function visitorPass(visit){
  const valid=visit.status==='Inside'&&hasExpiry&&Date.parse(visit.expiresAt)>Date.now();
  const status=visit.status==='Inside'&&hasExpiry&&Date.parse(visit.expiresAt)<=Date.now()?'Expired':visit.status;
  // Deliberately select only the fields permitted on a printed pass.
- return {visitId:visit.id,reference:visit.reference||visit.id,name:visit.name,hostName:visit.hostName,roomName:visit.roomName,arrival:visit.arrival,admitted:visit.admitted||null,expiresAt:visit.expiresAt||null,status,valid,notice:valid?'Valid for this visit only':!hasExpiry?'Set a pass expiry before printing':status==='Waiting'?'Waiting — not admitted':'This pass is no longer valid'};
+ return {visitId:visit.id,reference:visit.reference||visit.id,name:visit.name,visitorCount:visit.visitorCount||1,hostName:visit.hostName,roomName:visit.roomName,arrival:visit.arrival,admitted:visit.admitted||null,expiresAt:visit.expiresAt||null,status,valid,notice:valid?'Valid for this visit only':!hasExpiry?'Set a pass expiry before printing':status==='Waiting'?'Waiting — not admitted':'This pass is no longer valid'};
 }
