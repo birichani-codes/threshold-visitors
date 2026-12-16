@@ -1,5 +1,5 @@
 // Security operations are additive to the original reception and fleet registers.
-const opsBase=()=>({locations:[{id:'main',name:'Main reception',active:true}],gates:[{id:'main-gate',locationId:'main',name:'Main gate',active:true}],companies:[],guards:[],shifts:[],handovers:[],restrictions:[],delegations:[],access:[],incidents:[],goods:[],audit:[]});
+const opsBase=()=>({locations:[{id:'main',name:'Main reception',active:true}],gates:[{id:'main-gate',locationId:'main',name:'GATE A',active:true},{id:'gate-b',locationId:'main',name:'GATE B',active:true},{id:'gate-c',locationId:'main',name:'GATE C',active:true}],companies:[],guards:[],shifts:[],handovers:[],restrictions:[],delegations:[],access:[],incidents:[],goods:[],audit:[]});
 const opsAt=()=>new Date().toISOString();
 const opsLoc=x=>x?.locationId||'main';
 const opsManager=u=>['admin','supervisor'].includes(u.role);
@@ -54,3 +54,4 @@ async function opsFleetRoute(env,u,path,method,b,actor){const f=await fleetLoad(
  const result=await fleetRoute(env,path,method,b,actor,{locationId,duty});return result.data?opsScopeFleet(result,u):result;
 }
 async function opsCheckoutHold(env,visit){if(!visit)return;const {data:s}=await opsLoad(env);if(s.goods.some(g=>g.visitId===visit.id&&g.status!=='Released'))throw new ApiError(409,'The goods consignment must be released by a supervisor before driver checkout.');}
+async function opsPrepareArrivalPhoto(env,photo){if(!photo||typeof photo!=='object')throw new ApiError(400,'Invalid arrival photo.');const dataUrl=required(photo.dataUrl,'Arrival photo',560000),match=dataUrl.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/);if(!match)throw new ApiError(400,'Use JPEG, PNG or WebP arrival photos.');let raw;try{raw=atob(match[2]);}catch{throw new ApiError(400,'Invalid arrival photo.');}if(raw.length>400000||!(match[1]==='jpeg'&&raw.startsWith('\xff\xd8\xff')||match[1]==='png'&&raw.startsWith('\x89PNG\r\n\x1a\n')||match[1]==='webp'&&raw.startsWith('RIFF')&&raw.slice(8,12)==='WEBP'))throw new ApiError(400,'Invalid photo or photo exceeds 400 KB.');return {caption:required(photo.caption,'Photo caption',200),payloadEnc:await seal(env,dataUrl)};}

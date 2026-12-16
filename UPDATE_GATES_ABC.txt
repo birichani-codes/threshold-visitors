@@ -1,0 +1,38 @@
+THRESHOLD UPDATE — GATE A / B / C
+
+Includes all previous security, watchlist, photos, fleet and offloading features.
+Adds three main gate stations; motorbikes, bicycles and people on foot;
+gate filters and totals; actual exit gates; photo upload during registration.
+
+UPDATING YOUR RUNNING PROJECT:
+1. Stop the running app with Ctrl+C in its terminal.
+2. Copy README.md and the ui, worker, scripts, tests and drizzle folders from
+   this package into your current threshold-github folder. Replace source files.
+3. KEEP the existing .local folder, encryption key, .git folder and .gitignore.
+   No local database or keys are provided in this ZIP.
+4. In your project terminal run:
+   node scripts/build.mjs
+   npm test
+   npm start
+5. Open http://127.0.0.1:5173 (not localhost unless APP_ORIGIN was configured).
+
+Database migrations run on startup. Old records and default gate references
+are preserved. Do not delete .local or regenerate its key.
+
+ADMIN SETUP:
+Under Administration / Locations & gates, check GATE A, B and C.
+The original main-gate id is retained for GATE A. Add guard shifts at B/C
+before those guards use the gate. Custom gates are preserved.
+
+ARRIVALS:
+Choose On foot, Car, Motorbike, Bicycle or Other vehicle. Bicycles and
+pedestrians need no plate. Choose the gate in the destination step.
+Optional arrival photo upload is on the Visitor step. Acknowledge the photo
+notice when attaching a photo. Existing saved records also offer a photo gallery.
+Checkout lets you select the actual exit gate.
+
+Demo administrator: admin@minib.example
+Demo password: Threshold@Demo2026!
+
+Node.js 24.x required. All 66 automated tests passed for this package.
+This ZIP is updated source, not a Git clone. Push from your existing clone.
