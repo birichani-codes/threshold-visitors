@@ -1,0 +1,46 @@
+THRESHOLD — ADULTS, CHILDREN AND INDIVIDUAL CHECKOUT
+
+Complete source including all previous gate, camera, summary, security and goods features.
+
+UPDATE
+1. Back up your current project and stop the app with Ctrl+C.
+2. Copy ui, worker, scripts, tests, drizzle and README.md from this package
+   into your existing threshold-github project, replacing source files.
+3. KEEP .local, its database and encryption key, .git and .gitignore.
+   This ZIP contains no personal records or encryption keys.
+4. In the project terminal, using Node.js 24.x:
+   node scripts/build.mjs
+   npm test
+   npm start
+5. Open http://127.0.0.1:5173 and refresh your browser.
+
+REGISTERING
+- Enter the adult lead / driver / rider. They must be 18 or older.
+- Choose transport and plate where applicable.
+- Click Add person for every accompanying adult or child.
+- Adult: name, own National ID/passport/other document and inspected checkbox.
+- Child (under 18): name, approximate age 0–17 and adult/guardian from this group.
+- Child age 0 means infant under one. No child ID or birth date is required.
+- Headcounts update automatically. Complete lead identification, host, purpose,
+  gate and pass expiry in the remaining steps. Notice covers all recorded people.
+- Everyone enters together after host approval and gate admission.
+
+CHECKOUT
+Select who is leaving and the actual gate. Children must leave with their
+recorded adult. Other adults may leave separately. The arrival stays Inside
+until all have departed; original headcount/history remain unchanged.
+Goods-release holds remain enforced. Guardian changes/re-entry are not included.
+Older groups without a named roster keep their original whole-group checkout.
+
+SUMMARY AND PRIVACY
+Occupancy, gate departures, roll call, passes and summary use remaining people
+and actual departure dates. Summary shows adult/child counts; old records remain
+unclassified. Adult IDs are encrypted/masked; full access is logged and restricted.
+Full IDs are excluded from exports and SMS. Passes list remaining names only.
+
+All 83 automated tests pass. The browser preview could not connect; verify the
+new form locally. No new photos/camera hardware were tested in this update.
+
+Demo admin: admin@minib.example
+Demo password: Threshold@Demo2026!
+Render deployment depends on the hosting service configuration. No deployment is performed by this source package.
