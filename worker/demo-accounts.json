@@ -11,7 +11,7 @@
   {
     "id": "demo-supervisor",
     "email": "supervisor@minib.example",
-    "name": "Security supervisor",
+    "name": "James Mwangi",
     "role": "supervisor",
     "host_id": null,
     "salt": "a7286c07f60d8f351979714b098647e5",
@@ -20,7 +20,7 @@
   {
     "id": "demo-security",
     "email": "security@minib.example",
-    "name": "Security officer",
+    "name": "David Otieno",
     "role": "security",
     "host_id": null,
     "salt": "d5b91ff8c3d54093cab7c63a7d0839f0",
