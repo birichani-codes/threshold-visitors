@@ -27,3 +27,5 @@ dialog{padding:0;overflow:hidden;border-radius:20px;width:min(680px,calc(100% - 
 
 
 .auth-recovery{max-width:650px;margin:60px auto;padding:30px;background:#fff;border:1px solid var(--line);border-radius:16px}.auth-recovery pre{padding:20px;background:#f0f5f1;border-radius:10px;line-height:1.9;overflow-wrap:anywhere;white-space:pre-wrap}.auth-panel #mfa-enrollment{padding:16px;background:#edf4ef;border-radius:12px;margin:20px 0}.auth-panel #mfa-enrollment p{font-size:13px}.auth-panel #mfa-secret{font-family:monospace;font-size:14px;letter-spacing:1px}.auth-links{flex-wrap:wrap;gap:12px}.auth-panel .auth-links>.caption{width:100%;margin:0}.auth-panel [name=code]{font-size:19px;letter-spacing:2px}.auth-recovery .button{margin:6px 4px 6px 0}@media(max-width:650px){.auth-recovery{margin:20px;padding:22px}.auth-recovery h1{font-size:27px}}
+
+.demo-warning{display:none}.isolated-demo .demo-warning{display:block;padding:10px 24px;background:#fff3d6;color:#6a4808;border-bottom:1px solid #e4d09a;font-size:13px;font-weight:600}.printing-summary .demo-warning,.printing-pass .demo-warning{display:none!important}
