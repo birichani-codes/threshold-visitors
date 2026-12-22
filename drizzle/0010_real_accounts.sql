@@ -1,0 +1,11 @@
+CREATE TABLE auth_accounts (user_id TEXT PRIMARY KEY, email_verified INTEGER NOT NULL DEFAULT 0, is_super_admin INTEGER NOT NULL DEFAULT 0, password_iterations INTEGER NOT NULL DEFAULT 100000, mfa_enabled INTEGER NOT NULL DEFAULT 0, mfa_secret TEXT, last_counter INTEGER NOT NULL DEFAULT -1);
+INSERT INTO auth_accounts(user_id) SELECT id FROM staff_users WHERE id NOT LIKE 'demo-%';
+CREATE TABLE auth_tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, purpose TEXT NOT NULL, expires_at INTEGER NOT NULL, used_nonce TEXT, created_at TEXT NOT NULL);
+CREATE INDEX auth_tokens_user ON auth_tokens(user_id,purpose);
+CREATE TABLE auth_challenges (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, scope TEXT NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, pending_secret TEXT, used_nonce TEXT);
+CREATE TABLE auth_recovery_codes (code_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, used_at TEXT);
+CREATE TABLE auth_session_details (id TEXT PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, user_id TEXT NOT NULL, created_at TEXT NOT NULL, mfa_at INTEGER);
+CREATE TABLE auth_mail_events (id TEXT PRIMARY KEY, user_id TEXT, purpose TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL);
+UPDATE staff_users SET status='suspended' WHERE id LIKE 'demo-%';
+DELETE FROM staff_sessions;
+DELETE FROM staff_resets;

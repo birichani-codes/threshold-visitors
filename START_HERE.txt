@@ -1,34 +1,18 @@
-THRESHOLD — COMPLETE UPDATED PROJECT
+THRESHOLD — REAL STAFF ACCOUNTS
 
-Includes visitor registration, company vehicles, security companies and guards,
-day/night shifts, attendance and handovers, watchlists, photo uploads,
-location permissions, temporary cover, incidents and goods offloading.
+Production demo login is disabled. There is no shared administrator password.
+Administrator email: birichani.solomon@gmail.com
 
-REQUIREMENT: Node.js 24.x (includes the SQLite runtime used by this project).
+Before deployment set persistent database storage, preserve DATA_ENCRYPTION_KEY,
+and configure RESEND_API_KEY plus AUTH_EMAIL_FROM for a verified sender.
+See README.md and .env.example for the exact settings and backup/import steps.
 
-1. Extract the ZIP.
-2. Open a terminal inside the extracted threshold-visitors folder.
-3. Run:
-   node scripts/build.mjs
-   npm test
-   npm start
-4. Open http://localhost:5173
+Render: Node 24; build npm ci --omit=dev && npm run build; start npm start.
+Health: /healthz. Do not keep real accounts on ephemeral SQLite storage.
 
-Demo administrator: admin@minib.example
-Demo supervisor: supervisor@minib.example
-Demo security officer: security@minib.example
-Demo reception: reception@minib.example
-All demo passwords: Threshold@Demo2026!
-Additional demo accounts are listed on the sign-in page and in README.md.
+Open First administrator setup, request the private email, choose a password,
+and enroll an authenticator. Save the recovery codes. Then invite staff.
+No passwords or reset links are displayed to administrators.
 
-For security setup, sign in as administrator and use Administration to add
-contracted companies, guard profiles and shifts. Guards must report for duty
-before using guard gate workflows. See README.md for the full workflow.
-
-No real visitor records, uploaded photos, passwords, encryption keys or Git
-credentials from the hosted application are included. Demo accounts are included
-intentionally. Local startup creates its own local key and database.
-
-This ZIP includes the completed changes; do not apply the separate patch to it.
-It is a source download, not a Git checkout. GitHub synchronization and Render
-redeployment must be completed separately.
+Run npm ci, npm run build, npm run validate, npm run check and npm test locally.
+Do not upload .env, .local, backups or node_modules to GitHub.

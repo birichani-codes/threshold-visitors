@@ -7,9 +7,17 @@
     "test": "node --test tests/*.test.mjs",
     "build": "bash scripts/build.sh",
     "validate": "node scripts/validate-artifact.mjs",
-    "start": "node scripts/serve.mjs"
+    "start": "node scripts/serve.mjs",
+    "storage:import": "node --env-file-if-exists=.env scripts/import-sqlite.mjs",
+    "check": "node --check worker/real-auth.js && node --check scripts/storage.mjs && node --check scripts/serve.mjs && node --check scripts/import-sqlite.mjs && node --check dist/server/index.js"
   },
   "engines": {
     "node": "24.x"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4"
   }
 }

@@ -3,13 +3,25 @@ services:
     name: threshold-visitors
     runtime: node
     plan: free
-    buildCommand: npm run build
+    buildCommand: npm ci --omit=dev && npm run build
     startCommand: npm start
     healthCheckPath: /healthz
     envVars:
       - key: NODE_VERSION
         value: 24.24.0
+      - key: AUTH_MODE
+        value: real
       - key: DEMO_MODE
-        value: 'true'
+        value: 'false'
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        value: birichani.solomon@gmail.com
+      - key: SELF_REGISTRATION_ENABLED
+        value: 'false'
       - key: DATA_ENCRYPTION_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: AUTH_EMAIL_FROM
         sync: false
