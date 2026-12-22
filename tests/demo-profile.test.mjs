@@ -22,11 +22,14 @@ test('hosted demo is explicit, memory-only and refuses real database or mail set
 
 test('named demo staff start checked in once, can work at gate A and cannot override permissions',async()=>{
  const env=context();env.DEMO_ISOLATED='true';env.DEMO_SEED_DUTY='true';
+ const chiefLogin=await worker.fetch(request('/api/auth/login','POST',{email:'chief@minib.example',password:'Threshold@Demo2026!'},{Cookie:''}),env);assert.equal(chiefLogin.status,200);
+ const chiefCookie=chiefLogin.headers.get('Set-Cookie').split(';')[0];
+ const call=async(env,path='/api/workspace',method='GET',body)=>{const r=await worker.fetch(request(path,method,body,{Cookie:chiefCookie}),env);return {status:r.status,body:await r.json()};};
  try{
   const config=await call(env,'/api/auth/demo-accounts');
   assert.equal(config.body.isolated,true);
   assert.equal(config.body.accounts.find(x=>x.role==='security').name,'David Otieno');
-  assert.equal(config.body.accounts.find(x=>x.role==='supervisor').name,'James Mwangi');
+  assert.equal(config.body.accounts.find(x=>x.role==='admin').name,'James Mwangi');
   const first=await call(env,'/api/security/operations');
   assert.equal(first.body.data.guards.length,2);
   assert.equal(first.body.data.shifts.length,1);

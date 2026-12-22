@@ -2,7 +2,10 @@ THRESHOLD — DEMO AND REAL STAFF ACCOUNTS
 
 For an isolated presentation: npm ci, npm run build, then set
 DEPLOYMENT_PROFILE=demo and run npm start. The login screen shows demo accounts,
-including David Otieno (Security officer) and James Mwangi (Security supervisor).
+Chief Security (James Mwangi), Security Officer (David Otieno), and Reception
+Officer (Grace Wanjiku). The gate sends arrivals to the reception desk; reception
+receives, confirms and admits; the gate records departure. Chief Security creates
+accounts and assigns officers.
 The demo database is temporary, with no real provider credentials or outbound SMS.
 Only use sample information. See README.md before hosting a separate demo service.
 

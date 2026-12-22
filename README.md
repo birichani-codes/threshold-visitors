@@ -14,12 +14,32 @@ DEPLOYMENT_PROFILE=demo npm start
 
 On Windows PowerShell, use `$env:DEPLOYMENT_PROFILE = "demo"; npm start`.
 Open the local address printed by the server (default http://127.0.0.1:5173).
-The sign-in screen lists all seven demo roles. Select **David Otieno (Security
-officer)** or **James Mwangi (Security supervisor)** to fill the demo login.
-Both are assigned to and checked in at GATE A for an initial eight-hour
-presentation shift; after it expires, schedule and check in a new shift using the
-normal duty controls. Gates B and C are available for new shifts. Only the
-administrator can create staff profiles or grant permanent access.
+The isolated demo has exactly three login roles:
+
+- **Chief Security** — James Mwangi (chief@minib.example): highest authority,
+  registers officers in Staff access, creates guard profiles, assigns locations
+  and shifts, manages permissions, reviews watchlist, incidents and reports.
+- **Security Officer** — David Otieno (security@minib.example): screens and
+  registers visitors at the assigned gate, sends handovers and checks visitors out.
+- **Reception Officer** — Grace Wanjiku (reception@minib.example): receives gate
+  handovers, contacts the intended person, records instructions, admits approved
+  visitors and prints passes. Reception cannot register arrivals or check out.
+
+Select a role to fill its shared demo login. Public staff self-registration is
+disabled; Chief Security creates accounts with an initial password. No separate
+administrator, supervisor, management, host or fleet role is exposed in the
+isolated demo; the personnel directory remains a destination/contact list and
+vehicle movements are handled by Security. Real-account permissions are unchanged.
+
+The full visitor journey is **Gate registration → Awaiting reception → Received →
+Confirmed/Approved → Admitted → Departure at the gate**. Waiting/declined
+instructions do not permit admission. Every handover records its gate, sender,
+receiver and timestamps, and the reception queue refreshes every 30 seconds.
+Chief Security can supervise the entire workflow. David and James start at
+GATE A on an eight-hour demo shift; schedule replacement shifts at A, B or C as
+needed. Newly registered security officers need a guard profile and checked-in
+shift before registering visitors.
+
 
 For a hosted demo, use a **separate Render service** connected to the
 `development` branch for review, Node 24, build `npm ci --omit=dev && npm run build`,
