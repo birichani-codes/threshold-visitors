@@ -5,7 +5,7 @@ import {createServer} from 'node:net';
 import {once} from 'node:events';
 import {setTimeout as sleep} from 'node:timers/promises';
 
-test('standalone demo starts, serves the interface and enforces the complete three-role gate-to-reception workflow over HTTP',async t=>{
+test('standalone demo starts, serves the interface and enforces the complete four-role gate-to-reception workflow over HTTP',async t=>{
  const listener=createServer();listener.listen(0,'127.0.0.1');await once(listener,'listening');
  const port=listener.address().port;await new Promise(resolve=>listener.close(resolve));
  const origin='http://127.0.0.1:'+port;
@@ -22,8 +22,8 @@ test('standalone demo starts, serves the interface and enforces the complete thr
  }
  assert.ok(ready,output);
  const landing=await fetch(origin);assert.equal(landing.status,200);assert.match(await landing.text(),/Demo workspace — sample data only/);
- const accounts=await (await fetch(origin+'/api/auth/demo-accounts')).json();assert.equal(accounts.isolated,true);assert.equal(accounts.accounts.length,3);
- assert.deepEqual(accounts.accounts.map(a=>a.role).sort(),['admin','reception','security']);
+ const accounts=await (await fetch(origin+'/api/auth/demo-accounts')).json();assert.equal(accounts.isolated,true);assert.equal(accounts.accounts.length,4);
+ assert.deepEqual(accounts.accounts.map(a=>a.role).sort(),['admin','reception','security','weighbridge']);
  assert.equal((await fetch(origin+'/api/workspace')).status,401);
  async function call(path,method='GET',body,cookie=''){
   const response=await fetch(origin+path,{method,headers:{Origin:origin,'Content-Type':'application/json',Cookie:cookie},...(body?{body:JSON.stringify(body)}:{})});
@@ -43,7 +43,7 @@ test('standalone demo starts, serves the interface and enforces the complete thr
  const created=await call('/api/staff','POST',{name:'Test Gate Officer',email:'test@minib.example',role:'security',password:'DemoOfficer@123'},chief);
  assert.equal(created.status,201,JSON.stringify(created.body));
  const newOfficer=await login('test@minib.example','DemoOfficer@123');assert.equal(newOfficer.status,200);
- const staff=await call('/api/staff','GET',null,chief);assert.equal(staff.body.users.length,4);
+ const staff=await call('/api/staff','GET',null,chief);assert.equal(staff.body.users.length,5);
  assert.equal((await call('/api/staff/'+created.body.user.id,'POST',{role:'management',status:'active'},chief)).status,400);
  const chiefId=staff.body.users.find(x=>x.role==='admin').id;
  assert.equal((await call('/api/staff/'+chiefId,'POST',{role:'security',status:'active'},chief)).status,400);

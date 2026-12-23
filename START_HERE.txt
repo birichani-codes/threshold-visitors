@@ -3,9 +3,11 @@ THRESHOLD — DEMO AND REAL STAFF ACCOUNTS
 For an isolated presentation: npm ci, npm run build, then set
 DEPLOYMENT_PROFILE=demo and run npm start. The login screen shows demo accounts,
 Chief Security (James Mwangi), Security Officer (David Otieno), and Reception
-Officer (Grace Wanjiku). The gate sends arrivals to the reception desk; reception
+Officer (Grace Wanjiku), and Weighbridge Supervisor (Samuel Kiptoo). The gate sends arrivals to the reception desk; reception
 receives, confirms and admits; the gate records departure. Chief Security creates
-accounts and assigns officers.
+accounts and assigns officers. Use Ride-hailing, Weighbridge, Retained vehicles,
+and Recurring visitors in the demo navigation. All scale readings, ride bookings
+and owner confirmations are manually recorded for this demo.
 The demo database is temporary, with no real provider credentials or outbound SMS.
 Only use sample information. See README.md before hosting a separate demo service.
 

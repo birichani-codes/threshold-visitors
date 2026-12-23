@@ -14,7 +14,7 @@ DEPLOYMENT_PROFILE=demo npm start
 
 On Windows PowerShell, use `$env:DEPLOYMENT_PROFILE = "demo"; npm start`.
 Open the local address printed by the server (default http://127.0.0.1:5173).
-The isolated demo has exactly three login roles:
+The isolated demo has exactly four login roles:
 
 - **Chief Security** — James Mwangi (chief@minib.example): highest authority,
   registers officers in Staff access, creates guard profiles, assigns locations
@@ -24,6 +24,9 @@ The isolated demo has exactly three login roles:
 - **Reception Officer** — Grace Wanjiku (reception@minib.example): receives gate
   handovers, contacts the intended person, records instructions, admits approved
   visitors and prints passes. Reception cannot register arrivals or check out.
+- **Weighbridge Supervisor** — Samuel Kiptoo (weighbridge@minib.example): receives
+  trucks directly from the gate, records weighing and cargo handling, issues
+  clearance, and can suspend a truck. Chief Security alone releases suspensions.
 
 Select a role to fill its shared demo login. Public staff self-registration is
 disabled; Chief Security creates accounts with an initial password. No separate
@@ -39,6 +42,32 @@ Chief Security can supervise the entire workflow. David and James start at
 GATE A on an eight-hour demo shift; schedule replacement shifts at A, B or C as
 needed. Newly registered security officers need a guard profile and checked-in
 shift before registering visitors.
+
+
+### Security movement registers (isolated demo)
+
+Gate security starts each record. Choose the appropriate register from the dashboard
+or navigation rather than sending every arrival to reception.
+
+| Register | Process |
+| --- | --- |
+| Ride-hailing | Register driver, occupants, provider, passenger/recipient, booking category, destination, purpose and gate access. Verify booking at gate/reception, authorize outside-only or inside movement, then record the result and physical departure. Institutional trips additionally record travel/finance authorization, payment responsibility, estimated/actual fare and receipt reference. |
+| Weighbridge | Register truck, trailer, driver and named occupants, delivery/dispatch documentation, declared quantity and receiver. Supervisor receives directly (no reception record), weighs in, inspects, starts and confirms cargo handling, weighs out, clears, then gate records exit. Rejected deliveries can proceed to weigh-out without handling. Gross/tare/net are calculated only from loaded/empty readings; otherwise record the weight difference, not a false net cargo weight. Chief reviews quantity discrepancies. |
+| Retained vehicles | Create custody record for parked private/contracted car or truck, including the original visit / ride / truck when known. Gate registers collector and verified authorization reference; Chief authorizes or revokes collection; gate re-inspects the exact authorized person's document and records vehicle exit and condition. Retained truck/ride records close together at collection. A suspended truck must first be released by Chief. Broken-down retained trucks can receive an explicit, audited Chief recovery exception to weighing. Company-owned vehicles continue to use the separate fleet register. |
+| Recurring visitors | Chief creates a reusable identity-verified profile, category, approved purpose, allowed location, receiving station and expiry. Gate registers each new visit/ride/truck via the profile; document, purpose and destination must match, and a new movement is recorded. Suspended, expired or future profiles do not authorize entry. Reception visits still need handover/admission. |
+
+Movement reports are available to Chief Security with date and registration-gate
+filters, current statuses, ride costs, provider and movement breakdowns, and CSV
+export. Evening/overnight counts use 18:00–06:00 EAT for demonstration only.
+The existing visitor summary remains distinct from the movement report (occupants
+and vehicles can overlap across linked records). Photo evidence is optional and
+encrypted; full document numbers are never included in movement snapshots or CSV.
+A recurring profile stores only a keyed identity fingerprint and masked ID.
+
+These registers are manual records, **not** live Uber bookings, payments, GPS feeds,
+connected scales or external owner-verification services. Weight readings, the
+transport authority and collection authorization are confirmed by logged-in staff.
+Use only fictional demonstration information; the isolated store resets on restart.
 
 
 For a hosted demo, use a **separate Render service** connected to the
