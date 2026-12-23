@@ -19,7 +19,7 @@ async function movementRefresh(manual=false){
  catch(e){if(manual)toast(e.message,{type:'error'});}finally{movementLoading=false;}
 }
 setInterval(()=>{if(!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))void movementRefresh();},30000);
-window.addEventListener('hashchange',()=>{if(demoIsolated&&currentStaff){movementFilter='Open';movementSearch='';if(movementPages.includes(location.hash.slice(1)))void movementRefresh();else if(currentStaff.role!=='weighbridge')void loadSecurityOps();}});
+window.addEventListener('hashchange',()=>{if(demoIsolated&&currentStaff&&state){movementFilter='Open';movementSearch='';if(movementPages.includes(location.hash.slice(1)))void movementRefresh();}});
 function mvBtn(type,action,label,id='',style=''){return '<button type="button" class="button '+style+'" data-action="movement-'+esc(action)+'" data-type="'+esc(type)+'" data-id="'+esc(id)+'">'+esc(label)+'</button>';}
 function mvCount(label,value){return '<div class="metric"><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span></div>';}
 function mvBadge(status){const style=['Completed','Departed','Collected','Cleared','Confirmed','Active','Received','Authorized'].includes(status)?'inside':['Suspended','Cancelled','Expired','Rejected delivery'].includes(status)?'cancelled':'waiting';return '<span class="badge '+style+'">'+esc(status)+'</span>';}

@@ -77,3 +77,25 @@ test('monthly date shortcuts handle January and leap years; built browser script
  assert.deepEqual({...range(true,'2024-03-01')},{from:'2024-02-01',to:'2024-02-29'});
  assert.deepEqual({...range(false,'2026-12-22')},{from:'2026-12-01',to:'2026-12-22'});
 });
+
+test('demo role switching does not dispatch a competing hashchange during workspace initialization',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {runInNewContext}=await import('node:vm');
+ const source=readFileSync('ui/features/auth.js','utf8');
+ const login=source.match(/currentStaff=result\.user;const destination=.*?await openStaffWorkspace\(\);/)[0];
+ for(const [role,route] of [['security','dashboard'],['weighbridge','weighbridge'],['reception','reception'],['admin','dashboard']]){
+  const calls=[];
+  const location={pathname:'/',set hash(value){calls.push('hashchange:'+value);}};
+  const ctx={result:{user:{role}},currentStaff:null,demoIsolated:true,location,history:{replaceState(a,b,url){calls.push(url);}},openStaffWorkspace:async()=>calls.push('open')};
+  await runInNewContext('(async()=>{'+login+'})()',ctx);
+  assert.deepEqual(calls,['/#'+route,'open']);
+  assert.equal(ctx.currentStaff.role,role);
+ }
+ const moves=readFileSync('ui/features/movements.js','utf8');
+ const handler=moves.match(/window\.addEventListener\('hashchange',([^\n]+)\);/)[1];
+ let refresh=0;
+ const ctx={demoIsolated:true,currentStaff:{role:'security'},state:null,movementFilter:'',movementSearch:'',movementPages:['weighbridge'],location:{hash:'#weighbridge'},movementRefresh(){refresh++;}};
+ const fn=runInNewContext(handler,ctx);
+ fn();assert.equal(refresh,0);
+ ctx.state={};fn();assert.equal(refresh,1);
+});
