@@ -1,20 +1,20 @@
 import {createServer} from 'node:http';
-import {openStorage} from './storage.mjs';
+import {openStorage,deploymentProfile} from './storage.mjs';
 import {mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import worker from '../dist/server/index.js';
 const port=Number(process.env.PORT||5173),origin=new URL(process.env.APP_ORIGIN||process.env.RENDER_EXTERNAL_URL||`http://127.0.0.1:${port}`).origin;
-let encryptionKey=process.env.DATA_ENCRYPTION_KEY;
+const {production,demo}=deploymentProfile();
+let encryptionKey=demo?randomBytes(32).toString('hex'):process.env.DATA_ENCRYPTION_KEY;
 if(!encryptionKey){if(process.env.RENDER||process.env.NODE_ENV==='production')throw Error('Set DATA_ENCRYPTION_KEY to a persistent 64-character hexadecimal secret.');try{encryptionKey=readFileSync('.local/encryption-key','utf8');}catch{mkdirSync('.local',{recursive:true});encryptionKey=randomBytes(32).toString('hex');writeFileSync('.local/encryption-key',encryptionKey,{mode:0o600});}}
 if(!/^[a-f0-9]{64}$/i.test(encryptionKey))throw Error('DATA_ENCRYPTION_KEY must contain 64 hexadecimal characters.');
-const production=!!process.env.RENDER||process.env.NODE_ENV==='production';
 if(production&&origin.startsWith('http:'))throw Error('Production APP_ORIGIN must use HTTPS.');
 const storage=await openStorage(),DB=storage.DB;
-const authEnvironment={AUTH_MODE:production?'real':process.env.AUTH_MODE||'real',DEMO_MODE:production?'false':process.env.DEMO_MODE||'false',BOOTSTRAP_ADMIN_EMAIL:process.env.BOOTSTRAP_ADMIN_EMAIL||'birichani.solomon@gmail.com',RESEND_API_KEY:process.env.RESEND_API_KEY,AUTH_EMAIL_FROM:process.env.AUTH_EMAIL_FROM,AUTH_PUBLIC_ORIGIN:origin,SELF_REGISTRATION_ENABLED:process.env.SELF_REGISTRATION_ENABLED||'false'};
+const authEnvironment={AUTH_MODE:demo?'demo':'real',DEMO_MODE:demo?'true':'false',DEMO_ISOLATED:demo?'true':'false',DEMO_SEED_DUTY:demo?'true':'false',BOOTSTRAP_ADMIN_EMAIL:process.env.BOOTSTRAP_ADMIN_EMAIL||'birichani.solomon@gmail.com',RESEND_API_KEY:process.env.RESEND_API_KEY,AUTH_EMAIL_FROM:process.env.AUTH_EMAIL_FROM,AUTH_PUBLIC_ORIGIN:origin,SELF_REGISTRATION_ENABLED:process.env.SELF_REGISTRATION_ENABLED||'false'};
 const server=createServer(async(req,res)=>{try{if(req.url==='/healthz'&&req.method==='GET'){await DB.prepare('SELECT 1').first();res.writeHead(200,{'Content-Type':'text/plain'});res.end('ok');return;}const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>4200000){res.writeHead(413);res.end('Request too large');return;}chunks.push(chunk);}const headers=new Headers();for(const [key,value] of Object.entries(req.headers))if(value!==undefined)headers.set(key,Array.isArray(value)?value.join(', '):value);
  // The Node server supplies a fixed deployment scope. Browser-supplied identity
  // headers never grant access: the Worker still requires its staff session.
  headers.set('oai-authenticated-user-id','standalone');headers.delete('oai-authenticated-user-email');const request=new Request(origin+(req.url.startsWith('/')?req.url:'/'),{method:req.method,headers,...(!['GET','HEAD'].includes(req.method)?{body:Buffer.concat(chunks)}:{})});const out=await worker.fetch(request,{DB,DATA_ENCRYPTION_KEY:encryptionKey,...authEnvironment});res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));}catch(error){console.error('Request failed:',error.message);if(!res.headersSent)res.writeHead(500);res.end('Server error');}});
-server.listen(port,process.env.HOST||'0.0.0.0',()=>console.log(`Threshold staff server listening on ${port}`));for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>server.close(async()=>{await storage.close();process.exit(0);}));
+server.listen(port,process.env.HOST||'0.0.0.0',()=>console.log(`Threshold ${demo?'isolated demo (temporary data)':'real staff'} server listening on ${port}`));for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>server.close(async()=>{await storage.close();process.exit(0);}));
 
