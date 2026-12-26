@@ -1,6 +1,97 @@
-# Threshold — verified staff accounts
+# Threshold — visitor management and security operations
 
 Threshold manages visitors, gates A/B/C, vehicles, accompanying adults/children, duty shifts, security incidents, goods, watchlists, temporary cover, fleet and operational summaries. This update replaces the production demo login with individual verified staff accounts. The first Super Administrator is configured as **birichani.solomon@gmail.com**. There is no shared initial password.
+
+## Demo / presentation setup
+
+Run a self-contained demo with:
+
+```sh
+npm ci
+npm run build
+DEPLOYMENT_PROFILE=demo npm start
+```
+
+On Windows PowerShell, use `$env:DEPLOYMENT_PROFILE = "demo"; npm start`.
+Open the local address printed by the server (default http://127.0.0.1:5173).
+The isolated demo has exactly four login roles:
+
+- **Chief Security** — James Mwangi (chief@minib.example): highest authority,
+  registers officers in Staff access, creates guard profiles, assigns locations
+  and shifts, manages permissions, reviews watchlist, incidents and reports.
+- **Security Officer** — David Otieno (security@minib.example): screens and
+  registers visitors at the assigned gate, sends handovers and checks visitors out.
+- **Reception Officer** — Grace Wanjiku (reception@minib.example): receives gate
+  handovers, contacts the intended person, records instructions, admits approved
+  visitors and prints passes. Reception cannot register arrivals or check out.
+- **Weighbridge Supervisor** — Samuel Kiptoo (weighbridge@minib.example): receives
+  trucks directly from the gate, records weighing and cargo handling, issues
+  clearance, and can suspend a truck. Chief Security alone releases suspensions.
+
+Select a role to fill its shared demo login. Public staff self-registration is
+disabled; Chief Security creates accounts with an initial password. No separate
+administrator, supervisor, management, host or fleet role is exposed in the
+isolated demo; the personnel directory remains a destination/contact list and
+vehicle movements are handled by Security. Real-account permissions are unchanged.
+
+The full visitor journey is **Gate registration → Awaiting reception → Received →
+Confirmed/Approved → Admitted → Departure at the gate**. Waiting/declined
+instructions do not permit admission. Every handover records its gate, sender,
+receiver and timestamps, and the reception queue refreshes every 30 seconds.
+Chief Security can supervise the entire workflow. David and James start at
+GATE A on an eight-hour demo shift; schedule replacement shifts at A, B or C as
+needed. Newly registered security officers need a guard profile and checked-in
+shift before registering visitors.
+
+
+### Security movement registers (isolated demo)
+
+Gate security starts each record. Choose the appropriate register from the dashboard
+or navigation rather than sending every arrival to reception.
+
+| Register | Process |
+| --- | --- |
+| Ride-hailing | Register driver, occupants, provider, passenger/recipient, booking category, destination, purpose and gate access. Verify booking at gate/reception, authorize outside-only or inside movement, then record the result and physical departure. Institutional trips additionally record travel/finance authorization, payment responsibility, estimated/actual fare and receipt reference. |
+| Weighbridge | Register truck, trailer, driver and named occupants, delivery/dispatch documentation, declared quantity and receiver. Supervisor receives directly (no reception record), weighs in, inspects, starts and confirms cargo handling, weighs out, clears, then gate records exit. Rejected deliveries can proceed to weigh-out without handling. Gross/tare/net are calculated only from loaded/empty readings; otherwise record the weight difference, not a false net cargo weight. Chief reviews quantity discrepancies. |
+| Retained vehicles | Create custody record for parked private/contracted car or truck, including the original visit / ride / truck when known. Gate registers collector and verified authorization reference; Chief authorizes or revokes collection; gate re-inspects the exact authorized person's document and records vehicle exit and condition. Retained truck/ride records close together at collection. A suspended truck must first be released by Chief. Broken-down retained trucks can receive an explicit, audited Chief recovery exception to weighing. Company-owned vehicles continue to use the separate fleet register. |
+| Recurring visitors | Chief creates a reusable identity-verified profile, category, approved purpose, allowed location, receiving station and expiry. Gate registers each new visit/ride/truck via the profile; document, purpose and destination must match, and a new movement is recorded. Suspended, expired or future profiles do not authorize entry. Reception visits still need handover/admission. |
+
+Movement reports are available to Chief Security with date and registration-gate
+filters, current statuses, ride costs, provider and movement breakdowns, and CSV
+export. Evening/overnight counts use 18:00–06:00 EAT for demonstration only.
+The existing visitor summary remains distinct from the movement report (occupants
+and vehicles can overlap across linked records). Photo evidence is optional and
+encrypted; full document numbers are never included in movement snapshots or CSV.
+A recurring profile stores only a keyed identity fingerprint and masked ID.
+
+These registers are manual records, **not** live Uber bookings, payments, GPS feeds,
+connected scales or external owner-verification services. Weight readings, the
+transport authority and collection authorization are confirmed by logged-in staff.
+Use only fictional demonstration information; the isolated store resets on restart.
+
+
+For a hosted demo, use a **separate Render service** connected to the
+`development` branch for review, Node 24, build `npm ci --omit=dev && npm run build`,
+start `npm start` and health check `/healthz`. Explicitly set
+`DEPLOYMENT_PROFILE=demo`. Do not attach the live database, a disk containing real
+records, or email provider credentials. The service rejects these settings in
+demo mode. HTTPS is still required on Render.
+
+- Demo storage is isolated in memory and resets on every server restart.
+- Use sample information only, never real visitor identity documents or photos.
+- SMS notifications are preview only; provider settings and actual sending are
+  blocked. Account recovery is an internal demonstration, with no email sent.
+- Known shared demo credentials are intentionally **not** suitable for real data.
+  Restrict distribution of a hosted demo link while presenting.
+- The Summary page includes this-month-to-date and previous-month presets,
+  a calculated operational briefing, CSV export and PDF printing. Current
+  workload counters describe the time of generation, not historical month-end.
+  The briefing is rule-based and makes no external AI call.
+
+Do not switch a live service to demo mode. The default profile is real, and
+production still requires a durable database, encryption key, verified account
+setup and HTTPS. Changing the active branch or Render profile is a separate
+deployment decision.
 
 ## Production setup
 
@@ -9,13 +100,13 @@ The code is prepared; live activation requires your database and email-service c
 1. Back up existing records and retain the **same `DATA_ENCRYPTION_KEY`**. Changing that key without a migration makes encrypted visitor IDs, photos and authenticator secrets unreadable.
 2. Choose persistent storage: an existing PostgreSQL database (`DATABASE_URL`, recommended), or an attached persistent disk (`PERSISTENT_SQLITE=true`, `DATABASE_PATH=/var/data/threshold.sqlite`). A free Render service can connect to an external persistent database, but it must not keep real accounts in its ephemeral filesystem. The Node server refuses production startup with ephemeral SQLite. Database/disk providers may charge; none are created automatically.
 3. Configure a [Resend](https://resend.com) account and verified sending address/domain. Set `RESEND_API_KEY` and `AUTH_EMAIL_FROM`, such as `Threshold <accounts@your-domain.example>`. `birichani.solomon@gmail.com` is the administrator's **recipient/login** address, not an SMTP password or necessarily the sender. Resend test senders may deliver only to your own verified recipient; staff invitations require an appropriate verified sender and provider access.
-4. Set `BOOTSTRAP_ADMIN_EMAIL=birichani.solomon@gmail.com`, `AUTH_MODE=real`, `DEMO_MODE=false`, `SELF_REGISTRATION_ENABLED=false`, the persistent database settings, and the existing `DATA_ENCRYPTION_KEY` in Render Environment. Render's `RENDER_EXTERNAL_URL` supplies the origin; use `APP_ORIGIN=https://your-domain` for a custom domain. A production origin must use HTTPS.
+4. Set `DEPLOYMENT_PROFILE=real`, `BOOTSTRAP_ADMIN_EMAIL=birichani.solomon@gmail.com`, `AUTH_MODE=real`, `DEMO_MODE=false`, `SELF_REGISTRATION_ENABLED=false`, the persistent database settings, and the existing `DATA_ENCRYPTION_KEY` in Render Environment. Render's `RENDER_EXTERNAL_URL` supplies the origin; use `APP_ORIGIN=https://your-domain` for a custom domain. A production origin must use HTTPS.
 5. Build with `npm ci --omit=dev && npm run build`, start with `npm start`, Node 24.x, health `/healthz`. Existing Render services should update their build command when adding the PostgreSQL dependency. `render.yaml` contains placeholders, not credentials.
 6. Open Threshold → **First administrator setup**. Request the email for the configured address. Open the private setup link and choose a password (14–128 characters). The link expires after 30 minutes and works once.
 7. Sign in. Set up an authenticator app using the private key displayed in your five-minute setup session. Enter the six-digit code and save the eight one-time recovery codes. Only then does an administrator session gain workspace access. Authenticator setup is manual; no secret is sent to an external QR-code service.
 8. Add real rooms/personnel as needed, then use **Staff accounts → Invite staff**. Invitations go directly to each person's email and expire after 24 hours. Invitees choose their own passwords; administrators never receive their password or reset link. Active host accounts must be linked to active personnel.
 
-New real-mode databases start with an empty visitor/personnel register. Existing operational records are preserved, including legacy sample-labelled records; no visitor, personnel or fleet data is silently erased. Demo users are suspended and blocked from real sessions, and the migration revokes old sessions/reset links. Historical demo references are documentation/testing fixtures and are not production logins. Production Node deployments force real mode even if an old environment still says DEMO_MODE=true.
+New real-mode databases start with an empty visitor/personnel register. Existing operational records are preserved, including legacy sample-labelled records; no visitor, personnel or fleet data is silently erased. Demo users are suspended and blocked from real sessions, and the migration revokes old sessions/reset links. Historical demo references are documentation/testing fixtures and are not production logins. Hosted Node deployments default to real mode even if an old environment still says DEMO_MODE=true; only the explicit isolated demo profile enables a hosted demo.
 
 ## Permissions
 
@@ -69,7 +160,7 @@ npm test
 npm run dev
 ```
 
-Local real-mode preview can use `.local/preview.sqlite`, which is explicitly refused for production. Use a separate fresh local database and both AUTH_MODE=demo / DEMO_MODE=true only when testing the historical fixtures; this never enables production Node demo login. No real email is sent by automated tests: provider responses are mocked. Test coverage includes previous visitor/gate/fleet workflows, real bootstrap, verification, invitations, MFA, recovery, suspension, role boundaries, session revocation, token replay, email failure, SQLite serialization and PostgreSQL-engine compatibility through the embedded PGlite development dependency. A live external PostgreSQL connection, live email delivery and real-device authenticator/browser setup still require deployment verification.
+Local real-mode preview can use `.local/preview.sqlite`, which is explicitly refused for production. Use DEPLOYMENT_PROFILE=demo for an isolated memory-only presentation. Legacy local AUTH_MODE=demo / DEMO_MODE=true also selects isolated demo unless DEPLOYMENT_PROFILE overrides it. Neither legacy flag enables a hosted demo by itself. No real email is sent by automated tests: provider responses are mocked. Test coverage includes previous visitor/gate/fleet workflows, real bootstrap, verification, invitations, MFA, recovery, suspension, role boundaries, session revocation, token replay, email failure, SQLite serialization and PostgreSQL-engine compatibility through the embedded PGlite development dependency. A live external PostgreSQL connection, live email delivery and real-device authenticator/browser setup still require deployment verification.
 
 ## Files
 
