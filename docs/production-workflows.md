@@ -11,7 +11,7 @@ securityWorkflows=true, enabled=false and an empty demo account list. Keep
 SELF_REGISTRATION_ENABLED=false. Do not change the database URL or encryption key.
 
 The existing bootstrap administrator is Chief Security; that account must verify
-email and enroll in authenticator MFA before accessing the workspace. Chief creates
+email and complete two-step verification before accessing the workspace. If explicitly configured with CHIEF_EMAIL_OTP_ENABLED=true, the verified bootstrap Chief without authenticator enrollment receives a five-minute email code via Resend after password verification. This method is less resistant to mailbox compromise than an authenticator; existing authenticator accounts cannot fall back to email. The Chief can enroll a stronger authenticator later through My sessions. Chief creates
 individual Security Officer, Reception Officer and Weighbridge Supervisor invitations
 from Security team. Staff choose their own passwords through private one-use links.
 No additional administrators can be invited in this mode. Existing legacy roles

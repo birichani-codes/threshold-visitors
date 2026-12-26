@@ -70,3 +70,70 @@ test('production workflows use four verified roles, real duty, gate handover, ri
  assert.ok(!JSON.stringify(await call(chief,'/api/movements')).includes('00012345'));
  h.env.SECURITY_WORKFLOWS_ENABLED='false';await call(weigh,'/api/workspace','GET',undefined,401);await call(chief,'/api/movements','GET',undefined,404);
 });
+
+async function emailOwner(h){
+ h.env.CHIEF_EMAIL_OTP_ENABLED='true';
+ const r=await raw(h.env,'/api/auth/bootstrap','POST',{email:adminEmail});assert.equal(r.status,202);
+ const completed=await raw(h.env,'/api/auth/complete-link','POST',{purpose:'bootstrap',token:h.token('bootstrap'),password});assert.equal(completed.status,200);
+ const login=await raw(h.env,'/api/auth/login','POST',{email:adminEmail,password});assert.equal(login.status,200,JSON.stringify(login.body));assert.equal(login.body.mfaMethod,'email');assert.equal(login.body.enrollRequired,false);
+ const mail=h.sent.at(-1);assert.deepEqual(mail.to,[adminEmail]);const code=mail.text.match(/verification code is: (\d{6})/)[1];assert.ok(!JSON.stringify(login.body).includes(code));
+ return {login,code};
+}
+test('Chief password plus emailed OTP issues a verified session, without exposing the code or weakening enrolled authenticators',async t=>{
+ const h=await harness(t),{login,code}=await emailOwner(h);
+ assert.equal((await raw(h.env,'/api/workspace','GET',null,login.cookie)).status,401);
+ assert.equal((await raw(h.env,'/api/auth/mfa/setup','POST',{},login.cookie)).status,403);
+ const record=h.env.db.prepare("SELECT method,email_code_hash,pending_secret FROM auth_challenges WHERE method='email'").get();
+ assert.equal(record.method,'email');assert.equal(record.email_code_hash.length,64);assert.notEqual(record.email_code_hash,code);assert.equal(record.pending_secret,null);
+ const wrong=code==='000000'?'111111':'000000';
+ assert.equal((await raw(h.env,'/api/auth/mfa/complete','POST',{code:wrong},login.cookie)).status,400);
+ const result=await raw(h.env,'/api/auth/mfa/complete','POST',{code},login.cookie);
+ assert.equal(result.status,200,JSON.stringify(result.body));assert.equal(result.body.user.mfaMethod,'email');assert.equal(result.body.user.isSuperAdmin,true);
+ assert.equal((await raw(h.env,'/api/workspace','GET',null,result.cookie)).status,200);
+ assert.equal((await raw(h.env,'/api/staff','GET',null,result.cookie)).body.users[0].mfaMethod,'email');
+ assert.equal((await raw(h.env,'/api/auth/mfa/complete','POST',{code},login.cookie)).status,401);
+ const staff=await invite(h,result,'officer@example.test','security');assert.equal(staff.body.user.mfaMethod,null);
+ assert.equal((await raw(h.env,'/api/staff','GET',null,staff.cookie)).status,403);
+ // Explicit opt-in can be revoked server-side; email-verified sessions then fail closed.
+ h.env.CHIEF_EMAIL_OTP_ENABLED='false';assert.equal((await raw(h.env,'/api/workspace','GET',null,result.cookie)).status,401);
+});
+test('email OTP challenge replacement, expiry, per-account rate limits and replay protection',async t=>{
+ const h=await harness(t),{login,code}=await emailOwner(h);
+ const newer=await raw(h.env,'/api/auth/login','POST',{email:adminEmail,password});assert.equal(newer.status,200);
+ const latest=h.sent.at(-1).text.match(/verification code is: (\d{6})/)[1];
+ assert.equal((await raw(h.env,'/api/auth/mfa/complete','POST',{code},login.cookie)).status,401);
+ const both=await Promise.all([raw(h.env,'/api/auth/mfa/complete','POST',{code:latest},newer.cookie),raw(h.env,'/api/auth/mfa/complete','POST',{code:latest},newer.cookie)]);
+ assert.equal(both.filter(r=>r.status===200).length,1);
+ const third=await raw(h.env,'/api/auth/login','POST',{email:adminEmail,password});assert.equal(third.status,200);
+ const current=h.sent.at(-1).text.match(/verification code is: (\d{6})/)[1];
+ h.env.db.prepare("UPDATE auth_challenges SET expires_at=? WHERE method='email' AND used_nonce IS NULL").run(Date.now()-1);
+ assert.equal((await raw(h.env,'/api/auth/mfa/complete','POST',{code:current},third.cookie)).status,401);
+ assert.equal((await raw(h.env,'/api/auth/login','POST',{email:adminEmail,password})).status,429);
+});
+test('email code failures do not issue credentials, incorrect passwords send no email, and enrolled TOTP remains required',async t=>{
+ const h=await harness(t),admin=await owner(h);h.env.CHIEF_EMAIL_OTP_ENABLED='true';
+ const count=h.sent.length;
+ const login=await raw(h.env,'/api/auth/login','POST',{email:adminEmail,password});assert.equal(login.status,200);assert.equal(login.body.mfaMethod,'authenticator');assert.equal(h.sent.length,count);
+ assert.equal((await raw(h.env,'/api/auth/login','POST',{email:adminEmail,password:'incorrect'})).status,401);assert.equal(h.sent.length,count);
+ assert.equal((await raw(h.env,'/api/workspace','GET',null,admin.cookie)).status,200);
+});
+test('email OTP provider failure clears the challenge and does not issue a pre-authentication cookie',async t=>{
+ const h=await harness(t),{login}=await emailOwner(h);
+ globalThis.fetch=async()=>Response.json({message:'Provider failure test'},{status:403});
+ const result=await raw(h.env,'/api/auth/login','POST',{email:adminEmail,password});assert.equal(result.status,502);assert.equal(result.cookie,'');
+ assert.equal(h.env.db.prepare("SELECT COUNT(*) AS n FROM auth_challenges WHERE method='email'").get().n,0);
+ assert.equal(h.env.db.prepare("SELECT state FROM auth_mail_events WHERE purpose='chief-email-otp' ORDER BY created_at DESC LIMIT 1").get().state,'Failed');
+ assert.equal((await raw(h.env,'/api/workspace','GET',null,login.cookie)).status,401);
+});
+test('email OTP verification stops after five incorrect submissions even with a correct latest code',async t=>{
+ const h=await harness(t),{login,code}=await emailOwner(h);
+ const wrong=code==='000000'?'111111':'000000';
+ for(let i=0;i<5;i++)assert.equal((await raw(h.env,'/api/auth/mfa/complete','POST',{code:wrong},login.cookie)).status,400);
+ assert.equal((await raw(h.env,'/api/auth/mfa/complete','POST',{code},login.cookie)).status,401);
+ const second=await raw(h.env,'/api/auth/login','POST',{email:adminEmail,password});
+ const latest=h.sent.at(-1).text.match(/verification code is: (\d{6})/)[1];
+ const miss=latest==='000000'?'111111':'000000';
+ for(let i=0;i<5;i++)assert.equal((await raw(h.env,'/api/auth/mfa/complete','POST',{code:miss},second.cookie)).status,400);
+ const third=await raw(h.env,'/api/auth/login','POST',{email:adminEmail,password});
+ assert.equal((await raw(h.env,'/api/auth/mfa/complete','POST',{code:h.sent.at(-1).text.match(/verification code is: (\d{6})/)[1]},third.cookie)).status,429);
+});
