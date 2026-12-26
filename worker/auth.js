@@ -9,6 +9,8 @@ function emailAuth(value){const email=required(value,'Email',200).toLowerCase();
 function passwordAuth(value){if(typeof value!=='string'||value.length<12||value.length>128)throw new ApiError(400,'Use a password of 12–128 characters.');return value;}
 const demoEnabled=env=>env.DEMO_MODE==='true'&&env.AUTH_MODE==='demo';
 const isolatedSecurityDemo=env=>demoEnabled(env)&&env.DEMO_ISOLATED==='true';
+const securityWorkflowsEnabled=env=>isolatedSecurityDemo(env)||(!demoEnabled(env)&&env.SECURITY_WORKFLOWS_ENABLED==='true');
+const securityWorkflowRoles=['admin','security','reception','weighbridge'];
 const demoWeighbridge={id:'demo-weighbridge',email:'weighbridge@minib.example',name:'Samuel Kiptoo',role:'weighbridge',host_id:null,job_title:'Weighbridge Supervisor',salt:'7e2826bc2ecbd8b4325e8cf62e1c84a1',password_hash:'83d88555e88fbefeceefe13aeb68f51002a08ec351d295cb42fbb370dbc3365e'};
 const demoOfficerRoleLabels={security:'Security Officer',reception:'Reception Officer',weighbridge:'Weighbridge Supervisor'};
 const demoStaffAccounts=env=>isolatedSecurityDemo(env)?staffDemos.filter(u=>['supervisor','security','reception'].includes(u.role)).map(u=>u.role==='supervisor'?{...u,email:'chief@minib.example',role:'admin',job_title:'Chief Security'}:u.role==='reception'?{...u,name:'Grace Wanjiku',job_title:'Reception Officer'}:{...u,job_title:'Security Officer'}).concat(demoWeighbridge):staffDemos;
