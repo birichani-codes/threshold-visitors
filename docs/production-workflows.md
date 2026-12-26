@@ -1,0 +1,37 @@
+# Production security workflows
+
+The demo deployment remains isolated and requires no real account credentials.
+Production uses its existing PostgreSQL database and persistent encryption key.
+
+## Activation
+Deploy the reviewed development changes to the production branch, check /healthz,
+then set SECURITY_WORKFLOWS_ENABLED=true on the **real** Render service.
+The public /api/auth/demo-accounts configuration must show realAccounts=true,
+securityWorkflows=true, enabled=false and an empty demo account list. Keep
+SELF_REGISTRATION_ENABLED=false. Do not change the database URL or encryption key.
+
+The existing bootstrap administrator is Chief Security; that account must verify
+email and enroll in authenticator MFA before accessing the workspace. Chief creates
+individual Security Officer, Reception Officer and Weighbridge Supervisor invitations
+from Security team. Staff choose their own passwords through private one-use links.
+No additional administrators can be invited in this mode. Existing legacy roles
+do not get operational access; Chief may reassign them explicitly.
+
+## Initial configuration
+- Chief: add actual rooms and destination personnel (directory), security company
+  contract, officer guard profiles and location assignments, gates and active shifts.
+- Officer: check into assigned duty before registering arrivals or departures.
+- Reception: receive gate handover, confirm destination, admit. Gate checks out.
+- Weighbridge: receives trucks independently, records weigh-in/out, delivery,
+  suspension and clearance; Chief authorizes suspension release.
+- Ride-hailing: gate records personal/institutional ride, checks confirmation,
+  allows actual entry or outside-gate pickup, then closes the movement.
+- Retained vehicles: log location and condition; approve collector and verify their
+  identity before release.
+- Recurring visitors: Chief grants time-bounded access; each entry is a new record
+  and still requires the appropriate destination handover.
+- No demo names or credentials are seeded in real mode.
+
+Smoke-test with approved test users on a separate test database before real
+operational use. Do not disable the feature after real movements have started
+without reconciling open holds and movements; it hides the operational registers.

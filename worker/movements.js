@@ -1,4 +1,4 @@
-// Demo-only operational registers. Share the security snapshot revision so holds,
+// Operational registers, enabled explicitly for real accounts or isolated demo. Share the security snapshot revision so holds,
 // acknowledgements and exits cannot be overwritten by stale devices.
 const mvRoles=['admin','security','reception','weighbridge'];
 const mvTypes=['rides','trucks','retained','recurring'];
@@ -60,13 +60,13 @@ async function mvRecurringVerify(env,u,id,subject,locationId,purpose,hostId=null
 }
 async function mvCheckRecurringVisit(env,u,input,name,documentType,documentNumber,locationId,purpose,hostId,visits){
  if(!input.recurringId)return;
- if(!isolatedSecurityDemo(env)||!documentNumber)throw new ApiError(400,'A recurring profile requires current identification.');
+ if(!securityWorkflowsEnabled(env)||!documentNumber)throw new ApiError(400,'A recurring profile requires current identification.');
  const subject={name,identityHash:await opsIdentityHash(env,documentType,documentNumber)};
  const profile=await mvRecurringVerify(env,u,input.recurringId,subject,locationId,purpose,hostId);
  if(visits.some(v=>v.recurringId===profile.id&&['Waiting','Inside'].includes(v.status)))throw new ApiError(409,'This profile already has an open visit.');
 }
 async function mvPlateAvailable(env,plate,opts={}){
- if(!plate||!isolatedSecurityDemo(env))return;
+ if(!plate||!securityWorkflowsEnabled(env))return;
  const key=plateKey(plate),m=mvData((await opsLoad(env)).data);
  if(m.retained.some(r=>mvOpen(r)&&plateKey(r.plate)===key&&r.id!==opts.retainedId))throw new ApiError(409,'Vehicle is retained on the premises. Use its authorized collection process.');
  if([...m.trucks,...m.rides].some(r=>mvVehicleOpen(r)&&r.id!==opts.movementId&&[r.plate,r.trailerPlate].filter(Boolean).some(p=>plateKey(p)===key)))throw new ApiError(409,'Vehicle already has an open truck or ride-hailing movement.');
@@ -196,7 +196,7 @@ async function mvWrite(env,u,b){
  return {...mvSnapshot(saved,u,(await load(env)).data),recordId:row.id};
 }
 async function movementRoute(env,u,path,method,b,url){
- if(!isolatedSecurityDemo(env))throw new ApiError(404,'Movement registers are available in the isolated demo.');
+ if(!securityWorkflowsEnabled(env))throw new ApiError(404,'Movement registers are not enabled for this deployment.');
  requireStaffRole(u,mvRoles);
  if(path==='/api/movements'&&method==='GET')return mvRead(env,u);
  if(path==='/api/movements'&&method==='POST')return mvWrite(env,u,b);

@@ -94,7 +94,7 @@ test('demo role switching does not dispatch a competing hashchange during worksp
  const moves=readFileSync('ui/features/movements.js','utf8');
  const handler=moves.match(/window\.addEventListener\('hashchange',([^\n]+)\);/)[1];
  let refresh=0;
- const ctx={demoIsolated:true,currentStaff:{role:'security'},state:null,movementFilter:'',movementSearch:'',movementPages:['weighbridge'],location:{hash:'#weighbridge'},movementRefresh(){refresh++;}};
+ const ctx={demoIsolated:true,securityWorkflows:true,currentStaff:{role:'security'},state:null,movementFilter:'',movementSearch:'',movementPages:['weighbridge'],location:{hash:'#weighbridge'},movementRefresh(){refresh++;}};
  const fn=runInNewContext(handler,ctx);
  fn();assert.equal(refresh,0);
  ctx.state={};fn();assert.equal(refresh,1);
