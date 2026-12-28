@@ -93,3 +93,49 @@ All pages use a common workspace theme, grouped role-filtered navigation,
 clear role and station labels, compact status indicators and tables, and
 responsive forms. Printable passes and downloadable PDF/CSV reports remain
 available. No staff accounts or permissions are changed by the redesign.
+
+## Reusable shifts and roster planning
+
+1. **Assignments → Security companies**: register either an external contracted
+   provider (real start and end dates) or an in-house security department
+   (coverage start, optional end). Earlier company records remain contracted.
+   **Guards** links each active gate officer's own login to the provider,
+   staff number and location. Chief Security is not a gate guard.
+2. **Duty management → Shift templates**: define approved start/end times and
+   role, e.g. Gate Day, Gate Night, Reception Day or Weighbridge Night. Times
+   are EAT, and an end earlier than the start ends the following day.
+   Templates are reusable; no template or duty is automatically created.
+   Editing a template does not modify previously published assignments.
+3. **Plan roster**: select a template, officer, permitted location, gate (for
+   Security Officers), first/last date (maximum 31 days), and working weekdays.
+   Optionally record the other weekdays as rest days. Review the preview
+   before publishing. Every date must pass role, location, contract, rest-day
+   and overlap checks; a failed date leaves the entire batch unchanged.
+   Repeat for other officers/templates or stations. A single manual
+   assignment can still be scheduled.
+4. **Rest days**: record a specific day separately, or use the bulk roster.
+   Rest days exclude new shift starts on that EAT calendar date; overnight
+   shifts can finish on the rest morning. They are not a calculation of
+   statutory rest breaks or payroll. Chief can remove a rest record with a
+   reason; the earlier record is retained for audit.
+5. Use **Assign replacement** on an unreported, unfinished assignment.
+   Choose a different active officer with the same role, location and required
+   coverage. The original assignment becomes cancelled with a reason;
+   the new officer receives a separate assignment for the original scheduled
+   period (or the remaining period if already underway). The original
+   record and replacement link are kept. Pending unified handovers are
+   redirected and the original recipient preserved in Chief's audit.
+   Resolve any pending legacy gate handover first. For a checked-in
+   officer, use End duty with a reason, then schedule separate relief.
+6. **Duty roster** and **Attendance** support Today, This week, This month,
+   and custom date filters; the attendance summary reports assignments,
+   reported/late/completed/missed/cancelled duties, open attendance and
+   elapsed completed hours. Both attendance and rest records export to
+   PDF or CSV. Clock-in and clock-out still use actual server-recorded times
+   under each officer's account, not a GPS or biometric presence check.
+
+The additive fields share the existing operational store and revision check,
+with no new database, migration, or environment variable. Existing contracts,
+shifts, reports, and accounts remain in place. The server serializes duty
+writes with other operational writes. Live providers, roster templates and
+assigned personnel must be configured using actual institution details.

@@ -86,3 +86,105 @@ test('future duty cancellations, wrong location, attendance window, missed/late 
  const officer=(await h.get('chief')).staff.find(u=>u.email==='new-gate@example.test');
  await h.schedule(officer.id,{gateId:'main-gate'},400);
 });
+
+const futureDay=(offset=2)=>new Date(Date.now()+offset*86400000+3*3600000).toISOString().slice(0,10);
+const rosterBody=(templateId,userId,extra={})=>({templateId,userId,locationId:'main',from:futureDay(2),to:futureDay(8),weekdays:[0,1,2,3,4,5,6],...extra});
+test('shift templates belong to Chief, overnight shifts follow Nairobi dates, and editing does not alter published duty',async t=>{
+ const h=await setup(t);
+ await h.cmd('rec','template',{name:'Denied'},403);
+ await h.cmd('chief','template',{name:'Gate night',role:'security',type:'Night',start:'18:00',end:'18:00'},400);
+ await h.cmd('chief','template',{name:'Gate night',role:'security',type:'Night',start:'24:00',end:'06:00'},400);
+ let d=await h.cmd('chief','template',{name:'Gate night',role:'security',type:'Night',start:'18:00',end:'06:00'});
+ const tpl=d.templates[0];assert.equal(tpl.active,true);
+ assert.deepEqual((await h.get('gate')).templates,[]);
+ await h.cmd('chief','roster',rosterBody(tpl.id,'demo-reception'),400);
+ await h.cmd('gate','roster',rosterBody(tpl.id,'demo-security'),403);
+ d=await h.cmd('chief','roster',rosterBody(tpl.id,'demo-security',{gateId:'gate-b'}));
+ const shifts=d.entries.filter(a=>a.templateName==='Gate night');assert.equal(shifts.length,7);
+ const first=shifts[0];assert.equal(first.station,'GATE B');assert.equal(first.startsAt,futureDay(2)+'T15:00:00.000Z');assert.equal(first.endsAt,futureDay(3)+'T03:00:00.000Z');assert.equal((await h.get('gate')).entries.filter(a=>a.templateName==='Gate night').length,7);
+ await h.cmd('chief','template',{id:tpl.id,name:'Gate night v2',role:'security',type:'Night',start:'19:00',end:'07:00',active:false});
+ assert.equal((await h.get('chief')).entries.find(a=>a.id===first.id).startsAt,first.startsAt);
+ await h.cmd('chief','roster',rosterBody(tpl.id,'demo-security',{gateId:'gate-c',from:futureDay(12),to:futureDay(14)}),400);
+});
+test('bulk roster creates work and rest days atomically, blocks overlap and rest conflicts across both scheduling APIs',async t=>{
+ const h=await setup(t),d=await h.cmd('chief','template',{name:'Reception day',role:'reception',type:'Day',start:'08:00',end:'17:00'}),tpl=d.templates[0];
+ const before=await h.get('chief');
+ await h.schedule('demo-reception',{startsAt:futureDay(4)+'T08:00:00+03:00',endsAt:futureDay(4)+'T17:00:00+03:00'});
+ const rev=(await h.get('chief')).revision;
+ await h.cmd('chief','roster',rosterBody(tpl.id,'demo-reception'),409);
+ const after=await h.get('chief');assert.equal(after.revision,rev);assert.equal(after.entries.filter(a=>a.templateName==='Reception day').length,0);
+ const start=futureDay(11),end=futureDay(17);
+ const result=await h.cmd('chief','roster',rosterBody(tpl.id,'demo-reception',{from:start,to:end,weekdays:[1,2,3,4,5],recordRest:true}));
+ assert.equal(result.entries.filter(a=>a.templateName==='Reception day').length,5);assert.equal(result.restDays.length,2);
+ const rest=result.restDays[0];assert.equal((await h.get('rec')).restDays.length,2);assert.equal((await h.get('weigh')).restDays.length,0);
+ await h.schedule('demo-reception',{startsAt:rest.date+'T08:00:00+03:00',endsAt:rest.date+'T17:00:00+03:00'},409);
+ await h.cmd('chief','rest',{userId:'demo-reception',date:futureDay(4)},409);
+ await h.cmd('rec','rest-revoke',{id:rest.id,reason:'No'},403);
+ await h.cmd('chief','rest-revoke',{id:rest.id,reason:'Roster changed'});
+ await h.schedule('demo-reception',{startsAt:rest.date+'T08:00:00+03:00',endsAt:rest.date+'T17:00:00+03:00'});
+ const gateRest=futureDay(20);await h.cmd('chief','rest',{userId:'demo-security',date:gateRest});
+ const ops=await h.call('chief','/api/security/operations'),guard=ops.data.guards.find(g=>g.userId==='demo-security');
+ await h.call('chief','/api/security/operations','POST',{revision:ops.revision,operation:'shift',locationId:'main',gateId:'gate-a',type:'Day',startsAt:gateRest+'T06:00:00+03:00',endsAt:gateRest+'T18:00:00+03:00',guardIds:[guard.id],supervisorId:guard.id},400);
+ await h.call('chief','/api/security/operations','POST',{revision:ops.revision,operation:'shift',locationId:'main',gateId:'main-gate',type:'Day',startsAt:gateRest+'T06:00:00+03:00',endsAt:gateRest+'T18:00:00+03:00',guardIds:[guard.id],supervisorId:guard.id},409);
+});
+test('in-house security is ongoing, contractors need end dates, and Chief cannot be registered as guard',async t=>{
+ const h=await setup(t);
+ const op=async(operation,body,expect=200)=>h.call('chief','/api/security/operations','POST',{revision:(await h.call('chief','/api/security/operations')).revision,operation,...body},expect);
+ await op('company',{name:'QA Contractor',contact:'QA office',kind:'Contracted',startDate:'2026-01-01'},400);
+ let s=await op('company',{name:'QA Internal Security',contact:'QA office',kind:'In-house',startDate:'2020-01-01'});
+ const company=s.data.companies.find(c=>c.kind==='In-house');assert.equal(company.endDate,null);
+ await h.call('chief','/api/staff','POST',{name:'QA Internal Guard',email:'internal@example.test',role:'security',password},201);
+ await h.login('internal','internal@example.test');const staff=(await h.get('chief')).staff.find(u=>u.email==='internal@example.test');
+ await op('guard',{userId:'demo-chief',companyId:company.id,locationId:'main',staffNumber:'CHIEF'},400);
+ await op('guard',{userId:staff.id,companyId:company.id,locationId:'main',staffNumber:'QA-ID-1'});
+ assert.ok((await h.get('chief')).guards.find(g=>g.userId===staff.id).currentCoverage);
+ const roster=await h.schedule(staff.id,{gateId:'gate-c'}),entry=roster.entries.find(a=>a.userId===staff.id);
+ await h.cmd('internal','in',{id:entry.id});assert.equal((await h.get('internal')).entries[0].status,'On duty');
+ const checked=await h.cmd('internal','out',{id:entry.id});assert.equal(checked.entries[0].status,'Completed');
+ await op('company',{id:company.id,name:'QA Internal Security Renamed',contact:'QA office',kind:'In-house',startDate:'2020-01-01'});
+ assert.equal((await h.get('chief')).guards.find(g=>g.userId===staff.id).companyName,'QA Internal Security Renamed');
+});
+test('replace unreported duty with same-role account, preserves original record and transfers pending station handover',async t=>{
+ const h=await setup(t);
+ for(const [key,name] of [['second','QA second reception'],['third','QA third reception']]){
+  await h.call('chief','/api/staff','POST',{name,email:key+'@example.test',role:'reception',password},201);await h.login(key,key+'@example.test');
+ }
+ const staff=(await h.get('chief')).staff,second=staff.find(x=>x.email==='second@example.test'),third=staff.find(x=>x.email==='third@example.test');
+ await h.schedule('demo-reception');
+ await h.schedule(second.id,{startsAt:iso(10*60000),endsAt:iso(2*3600000)});
+ const a=(await h.get('rec')).entries[0],next=(await h.get('second')).entries[0];
+ await h.cmd('rec','in',{id:a.id});await h.cmd('rec','handover',{id:a.id,toId:next.id,note:'Pending visitors'});
+ await h.cmd('chief','replace',{id:next.id,userId:'demo-weighbridge',reason:'Wrong role'},400);
+ await h.cmd('chief','replace',{id:a.id,userId:third.id,reason:'Already reported'},409);
+ await h.cmd('second','replace',{id:next.id,userId:third.id,reason:'Unauthorized'},403);
+ await h.cmd('chief','replace',{id:next.id,userId:third.id,reason:'Approved relief'});
+ const original=(await h.get('second')).entries[0],replacement=(await h.get('third')).entries[0];
+ assert.equal(original.status,'Cancelled');assert.equal(original.replacement.toId,replacement.id);assert.equal(replacement.startsAt,next.startsAt);
+ assert.equal((await h.get('second')).handovers.length,0);
+ const incoming=(await h.get('third')).handovers[0];assert.equal(incoming.toId,replacement.id);assert.equal(incoming.transferHistory,undefined);
+ assert.equal((await h.get('chief')).handovers[0].transferHistory[0].toId,next.id);
+ await h.cmd('third','in',{id:replacement.id});await h.cmd('third','ack',{id:incoming.id,note:'Received'});
+});
+
+test('gate replacements enforce valid provider coverage across overnight shifts and retain old/new assignments',async t=>{
+ const h=await setup(t);
+ const op=async(operation,body,expect=200)=>h.call('chief','/api/security/operations','POST',{revision:(await h.call('chief','/api/security/operations')).revision,operation,...body},expect);
+ await h.call('chief','/api/staff','POST',{name:'QA Replacement Guard',email:'relief@example.test',role:'security',password},201);
+ await h.login('relief','relief@example.test');
+ const relief=(await h.get('chief')).staff.find(u=>u.email==='relief@example.test');
+ let s=await op('company',{name:'QA Short Contract',contact:'QA contact',kind:'Contracted',startDate:futureDay(-1),endDate:futureDay(3)});
+ const company=s.data.companies.find(c=>c.name==='QA Short Contract');
+ await op('guard',{userId:relief.id,companyId:company.id,locationId:'main',staffNumber:'QA-RELIEF'});
+ const scheduled=await h.schedule('demo-security',{gateId:'gate-b',startsAt:futureDay(3)+'T18:00:00+03:00',endsAt:futureDay(4)+'T06:00:00+03:00',type:'Night'});
+ const original=scheduled.entries.find(a=>a.station==='GATE B');
+ await h.cmd('chief','replace',{id:original.id,userId:relief.id,reason:'Coverage expiry'},400);
+ assert.equal((await h.get('gate')).entries.find(a=>a.id===original.id).status,'Scheduled');
+ await op('company',{id:company.id,name:company.name,contact:company.contact,kind:'Contracted',startDate:company.startDate,endDate:futureDay(4)});
+ await h.cmd('chief','rest',{userId:relief.id,date:futureDay(3)});
+ await h.cmd('chief','replace',{id:original.id,userId:relief.id,reason:'Rest conflict'},409);
+ const rest=(await h.get('relief')).restDays[0];
+ await h.cmd('chief','rest-revoke',{id:rest.id,reason:'Approved roster change'});
+ await h.cmd('chief','replace',{id:original.id,userId:relief.id,reason:'Approved relief'});
+ const old=(await h.get('gate')).entries.find(a=>a.id===original.id),next=(await h.get('relief')).entries[0];
+ assert.equal(old.status,'Cancelled');assert.equal(next.station,'GATE B');assert.equal(next.startsAt,old.startsAt);assert.equal(next.endsAt,old.endsAt);assert.equal(next.replacement.fromId,old.id);
+});
