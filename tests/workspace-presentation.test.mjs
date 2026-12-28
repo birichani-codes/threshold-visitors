@@ -74,3 +74,18 @@ test('built interface ships the responsive theme, station control, and syntactic
  assert.doesNotMatch(html,/>Main reception</);
  const script=html.match(/<script>([\s\S]+)<\/script>/)[1];assert.doesNotThrow(()=>new vm.Script(script));
 });
+
+test('duty tabs, template labels and attendance export render role-specific results from the same authorized snapshot',()=>{
+ const source=readFileSync('ui/features/duty.js','utf8'),today=new Date();
+ const mock=vm.createContext({console,Date,Intl,Map,Set,tz:'Africa/Nairobi',currentStaff:{id:'chief',role:'admin'},setInterval:()=>{},esc,day:d=>new Date(d).toISOString().slice(0,10),now:()=>today,roleLabels:{security:'Security Officer',reception:'Reception Officer',weighbridge:'Weighbridge Supervisor'},heading:(title,sub,actions)=>'<h1>'+title+'</h1>'+actions,opsRows:(headers,rows)=>JSON.stringify({headers,rows}),badge:label=>label});
+ vm.runInContext(source,mock);
+ const sample={entries:[{id:'1',userId:'gate',name:'David',role:'security',station:'GATE A',location:'Facility',type:'Day',templateName:'Standard day',startsAt:'2026-12-28T03:00:00.000Z',endsAt:'2026-12-28T15:00:00.000Z',attendance:{inAt:'2026-12-28T03:30:00.000Z',outAt:'2026-12-28T15:30:00.000Z',late:true},status:'Completed',available:true,seen:true},{id:'2',userId:'gate',name:'David',role:'security',station:'GATE A',location:'Facility',type:'Day',startsAt:'2026-12-29T03:00:00.000Z',endsAt:'2026-12-29T15:00:00.000Z',attendance:null,status:'Missed shift',available:true,seen:true}],staff:[{id:'gate',name:'David',role:'security'}],guards:[],restDays:[],templates:[{id:'tpl',name:'Night',role:'security',type:'Night',start:'18:00',end:'06:00',active:true}],reports:[],handovers:[],incidents:[],enforcement:{reception:false,weighbridge:false},pending:{incidents:0,emergencies:0,reception:0,trucks:0,suspended:0,retained:0}};
+ mock.sample=sample;
+ vm.runInContext('dutySnapshot=sample',mock);
+ const roster=vm.runInContext('dutyPage()',mock);assert.match(roster,/Plan roster/);assert.match(roster,/Shift templates/);assert.match(roster,/needs a current provider and guard profile/);
+ const templates=vm.runInContext('dutyTemplatePage()',mock);assert.match(templates,/18:00 – 06:00 \(\+1 day\)/);
+ const attendance=JSON.parse(vm.runInContext('JSON.stringify(dutyAttendanceRows())',mock));
+ assert.deepEqual(attendance[1],['David','Security Officer',2,1,1,1,1,0,0,'12.0']);
+ vm.runInContext("currentStaff={id:'gate',role:'security'};dutyTab='rest'",mock);
+ const officer=vm.runInContext('dutyPage()',mock);assert.match(officer,/Recorded rest days/);assert.doesNotMatch(officer,/Create template|Plan roster|Add rest day|Roster setup/);
+});
