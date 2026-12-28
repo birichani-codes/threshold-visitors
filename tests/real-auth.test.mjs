@@ -137,3 +137,78 @@ test('email OTP verification stops after five incorrect submissions even with a 
  const third=await raw(h.env,'/api/auth/login','POST',{email:adminEmail,password});
  assert.equal((await raw(h.env,'/api/auth/mfa/complete','POST',{code:h.sent.at(-1).text.match(/verification code is: (\d{6})/)[1]},third.cookie)).status,429);
 });
+
+test('Gmail API staff delivery uses send-only OAuth and preserves independent Chief Security Resend OTP',async t=>{
+ const h=await harness(t);h.env.SECURITY_WORKFLOWS_ENABLED='true';
+ Object.assign(h.env,{STAFF_EMAIL_PROVIDER:'gmail',STAFF_GMAIL_SENDER:'staff-sender@gmail.com',STAFF_GMAIL_CLIENT_ID:'fake-client',STAFF_GMAIL_CLIENT_SECRET:'fake-secret',STAFF_GMAIL_REFRESH_TOKEN:'fake-refresh'});
+ const resend=globalThis.fetch,gmail=[],oauth=[];
+ globalThis.fetch=async(url,options)=>{
+  if(url==='https://api.resend.com/emails')return resend(url,options);
+  if(url==='https://oauth2.googleapis.com/token'){
+   const params=new URLSearchParams(options.body);
+   assert.equal(params.get('client_id'),'fake-client');assert.equal(params.get('client_secret'),'fake-secret');
+   assert.equal(params.get('grant_type'),'refresh_token');assert.equal(params.get('refresh_token'),'fake-refresh');
+   oauth.push(url);
+   return Response.json({access_token:'fake-access',scope:'https://www.googleapis.com/auth/gmail.send',token_type:'Bearer'});
+  }
+  assert.equal(url,'https://gmail.googleapis.com/gmail/v1/users/staff-sender%40gmail.com/messages/send');
+  assert.equal(options.headers.Authorization,'Bearer fake-access');
+  const mime=Buffer.from(JSON.parse(options.body).raw,'base64url').toString();
+  const [header,body]=mime.split('\r\n\r\n');
+  gmail.push({header,text:Buffer.from(body,'base64').toString()});
+  return Response.json({id:'gmail-'+gmail.length});
+ };
+ const {login,code}=await emailOwner(h);
+ const chief=await raw(h.env,'/api/auth/mfa/complete','POST',{code},login.cookie);
+ assert.equal(chief.status,200);
+ const sample=[['David','security'],['Grace','reception'],['Samuel','weighbridge']];
+ for(const [name,role] of sample){
+  const email='staff-sender+'+role+'@gmail.com';
+  const r=await raw(h.env,'/api/staff/invite','POST',{name,email,role},chief.cookie);
+  assert.equal(r.status,201,JSON.stringify(r.body));
+  const {header,text}=gmail.at(-1);
+  assert.ok(header.includes('From: Threshold <staff-sender@gmail.com>'));
+  assert.ok(header.includes('To: '+email+'\r\n'));
+  assert.ok(header.includes('Subject: Your Threshold staff invitation'));
+  const token=text.match(/\/#account-link\/invite\/([a-f0-9]{64})/)[1];
+  assert.ok(!JSON.stringify(r.body).includes(token));
+  assert.equal((await raw(h.env,'/api/auth/login','POST',{email,password})).status,401);
+  assert.equal((await raw(h.env,'/api/auth/complete-link','POST',{token,purpose:'invite',password})).status,200);
+  const staff=await raw(h.env,'/api/auth/login','POST',{email,password});
+  assert.equal(staff.body.user.role,role);assert.equal(staff.body.user.emailVerified,true);
+  assert.equal((await raw(h.env,'/api/staff','GET',null,staff.cookie)).status,403);
+ }
+ assert.equal(gmail.length,3);assert.equal(oauth.length,3);assert.equal(h.sent.length,2);
+ const staffLogin=await raw(h.env,'/api/auth/login','POST',{email:'staff-sender+security@gmail.com',password});
+ assert.equal((await raw(h.env,'/api/staff/test-mail','POST',{},staffLogin.cookie)).status,403);
+ assert.equal((await raw(h.env,'/api/staff/test-mail','POST',{},chief.cookie)).status,200);
+ assert.ok(gmail.at(-1).header.includes('To: staff-sender@gmail.com\r\n'));
+ assert.ok(gmail.at(-1).text.includes('No account was created or changed'));
+ assert.equal(h.env.db.prepare('SELECT COUNT(*) n FROM auth_accounts').get().n,4);
+
+ assert.equal((await raw(h.env,'/api/auth/recovery','POST',{email:'staff-sender+security@gmail.com'})).status,202);
+ assert.ok(gmail.at(-1).text.includes('/#account-link/reset/'));
+ assert.equal((await raw(h.env,'/api/auth/recovery','POST',{email:adminEmail})).status,202);
+ assert.equal(h.sent.length,3);assert.ok(h.sent.at(-1).text.includes('/#account-link/reset/'));
+ const list=await raw(h.env,'/api/staff','GET',null,chief.cookie);
+ assert.equal(list.body.emailReady,true);assert.equal(list.body.chiefEmailReady,true);assert.equal(list.body.staffEmailProvider,'gmail');
+ assert.ok(!JSON.stringify(list.body).includes('fake-secret'));assert.ok(!JSON.stringify(list.body).includes('fake-refresh'));
+});
+test('Gmail sender missing credentials or rejected OAuth never falls back to Resend or exposes tokens',async t=>{
+ const h=await harness(t),chief=await owner(h),before=h.sent.length;
+ h.env.STAFF_EMAIL_PROVIDER='gmail';
+ const invite=()=>raw(h.env,'/api/staff/invite','POST',{name:'Test',email:'staff+test@example.test',role:'reception'},chief.cookie);
+ assert.equal((await invite()).status,503);
+ assert.equal(h.env.db.prepare("SELECT COUNT(*) n FROM staff_users WHERE email='staff+test@example.test'").get().n,0);
+ const status=await raw(h.env,'/api/staff','GET',null,chief.cookie);
+ assert.equal(status.body.emailReady,false);assert.equal(status.body.chiefEmailReady,true);
+ Object.assign(h.env,{STAFF_GMAIL_SENDER:'staff-sender@gmail.com',STAFF_GMAIL_CLIENT_ID:'fake-client',STAFF_GMAIL_CLIENT_SECRET:'fake-secret',STAFF_GMAIL_REFRESH_TOKEN:'fake-refresh'});
+ globalThis.fetch=async url=>{assert.equal(url,'https://oauth2.googleapis.com/token');return Response.json({error:'invalid_grant',error_description:'fake-sensitive-diagnostic'},{status:400});};
+ const rejected=await invite();assert.equal(rejected.status,502);assert.ok(!JSON.stringify(rejected.body).includes('fake-sensitive-diagnostic'));
+ assert.equal(h.env.db.prepare("SELECT COUNT(*) n FROM auth_tokens WHERE user_id IN (SELECT id FROM staff_users WHERE email='staff+test@example.test')").get().n,0);
+ assert.equal(h.env.db.prepare("SELECT state FROM auth_mail_events WHERE purpose='invite'").get().state,'Failed');
+ assert.equal(h.sent.length,before);
+ globalThis.fetch=async url=>{assert.equal(url,'https://oauth2.googleapis.com/token');return Response.json({access_token:'fake-access',scope:'https://mail.google.com/'});};
+ assert.equal((await invite()).status,502);
+ assert.equal(h.sent.length,before);
+});
