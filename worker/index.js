@@ -96,6 +96,7 @@ export default {async fetch(request,env,ctx){
    const path=url.pathname;await seedStaff(env);const user=await opsUser(env,await staffSession(request,env,scope));
    const auth=await authRoute(request,env,scope,path,user);if(auth)return auth;
    if(!user)throw new ApiError(401,'Staff login required.');const actor=user.email;if(securityWorkflowsEnabled(env)&&!securityWorkflowRoles.includes(user.baseRole||user.role))throw new ApiError(403,'Ask Chief Security to assign an operational role.');
+   if(path==='/api/duty')return json(await dutyRoute(env,user,request.method,request.method==='GET'?null:await inputJson(request,20000)));
    if(path==='/api/movements'||path.startsWith('/api/movements/'))return json(await movementRoute(env,user,path,request.method,request.method==='GET'?null:await inputJson(request,700000),url));
    if(securityWorkflowsEnabled(env)&&user.role==='weighbridge')throw new ApiError(403,'Weighbridge staff only have access to the weighbridge register.');
    if(path==='/api/security/summary'&&request.method==='GET')return json(await dailySummary(env,user,url));
@@ -110,10 +111,10 @@ export default {async fetch(request,env,ctx){
    if(visitPath){requireStaffRole(user,['admin','supervisor','security','reception','host','management']);const visit=(await load(env)).data.visits.find(v=>v.id===visitPath[1]);if(visit)opsSite(user,opsLoc(visit));if(!visit||user.role==='host'&&visit.host!==user.host_id)throw new ApiError(404,'Visit not found.');const op=visitPath[2];if(['identity','extend'].includes(op))requireStaffRole(user,['admin','supervisor']);if(op==='checkout')requireStaffRole(user,securityWorkflowsEnabled(env)?['admin','security']:['admin','supervisor','security','reception']);
     if(op==='handover'&&request.method==='POST'){
       if(!securityWorkflowsEnabled(env))throw new ApiError(404,'Handover route unavailable.');
-      requireStaffRole(user,['admin','reception']);const b=await inputJson(request,2000),previous=await load(env);checkedRevision(previous,b);
+      requireStaffRole(user,['admin','reception']);const stationShiftId=await dutyRequireStation(env,user,opsLoc(visit));const b=await inputJson(request,2000),previous=await load(env);checkedRevision(previous,b);
       const v=previous.data.visits.find(v=>v.id===visitPath[1]);
       if(v.status!=='Waiting'||(v.receptionHandover&&v.receptionHandover.status!=='Awaiting reception'))throw new ApiError(409,'Only a new gate handover may be received.');
-      const at=new Date().toISOString();v.receptionHandover={...(v.receptionHandover||{legacy:true,gateId:v.gateId||null}),status:'Received',receivedAt:at,receivedBy:actor};v.response='Pending';v.responseNote='';
+      const at=new Date().toISOString();v.receptionHandover={...(v.receptionHandover||{legacy:true,gateId:v.gateId||null}),status:'Received',receivedAt:at,receivedBy:actor,receivedStationShiftId:stationShiftId};v.response='Pending';v.responseNote='';
       previous.data.audit.unshift({id:crypto.randomUUID(),text:'Reception received handover for '+v.name,at,actor});
       return json(opsScopeWorkspace(await persist(env,previous,previous.data),user));
     }

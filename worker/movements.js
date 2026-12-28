@@ -79,7 +79,7 @@ function mvWeight(row,field,b){row[field]=mvNumber(b.kg,'weight in kilograms',20
 async function mvWrite(env,u,b){
  const old=await opsLoad(env);opsVersion(old,b);const s=structuredClone(old.data),m=s.movement=mvData(s),at=opsAt(),type=opsEnum(b.type,mvTypes,'register'),action=required(b.action,'Action',50);
  if(!mvVisible(u,type))throw new ApiError(403,'Your role does not have access to this register.');
- let row,extra=[];
+ let row,extra=[],stationShiftId=null;
  const loc=()=>{const id=required(b.locationId,'Location',100);opsSite(u,id);if(!s.locations.some(l=>l.id===id&&l.active))throw new ApiError(400,'Select an active location.');return id;};
  const create=()=>{const locationId=loc(),id=crypto.randomUUID();return {id,reference:({rides:'RH',trucks:'WB',retained:'RV',recurring:'RC'})[type]+'-'+id.slice(0,8).toUpperCase(),locationId,createdAt:at,createdBy:u.email,history:[],photos:[]};};
  const note=(label='Remarks')=>required(b.note,label,500);
@@ -90,7 +90,7 @@ async function mvWrite(env,u,b){
  const source=(r)=>r.sourceType==='trucks'?m.trucks.find(x=>x.id===r.sourceId):r.sourceType==='rides'?m.rides.find(x=>x.id===r.sourceId):null;
  if(action==='register'){
   if(b.id)throw new ApiError(400,'New records receive a generated reference.');
-  row=create();
+  row=create();stationShiftId=dutyAssertStation(s,u,row.locationId);
   if(type==='recurring'){
    chief();const person=await mvIdentity(env,b,'Recurring visitor');
    const category=opsEnum(b.category,['Recurring visitor','Regular supplier','Permanent contractor','Authorized service provider','Regular driver','Pre-authorized visitor'],'visitor category');
@@ -137,7 +137,7 @@ async function mvWrite(env,u,b){
   }
   mvEvent(row,u,'Registered',type==='trucks'?'Handed directly to weighbridge':type==='rides'?'Awaiting ride confirmation':'',at);m[type].unshift(row);
  }else{
-  row=mvGet(m,type,required(b.id,'Record reference',100),u);
+  row=mvGet(m,type,required(b.id,'Record reference',100),u);stationShiftId=dutyAssertStation(s,u,row.locationId);
   if(type==='recurring'){
    chief();
    if(action==='suspend'){mvState(row,['Active']);row.status='Suspended';mvEvent(row,u,'Suspended',note('Suspension reason'),at);}
@@ -192,6 +192,7 @@ async function mvWrite(env,u,b){
   extra.push(env.DB.prepare("INSERT INTO security_photos (id,entity_type,entity_id,location_id,caption,payload_enc,actor,created_at) SELECT ?,'movement',?,?,?,?,?,? WHERE EXISTS (SELECT id FROM security_operations WHERE id=1 AND revision=? AND json_extract(data,?)=?)").bind(photoId,row.id,row.locationId,photo.caption,photo.payloadEnc,u.email,at,old.revision+1,'$.movement.'+type+'['+index+'].photos['+(row.photos.length-1)+'].id',photoId));
  }
  opsAudit(s,u,'Movement '+type+' · '+action,row.locationId,{recordId:row.id,reference:row.reference,status:row.status});
+ if(stationShiftId&&row?.history?.length){const last=row.history.at(-1);if(last.actorId===u.id&&last.at===at)last.stationShiftId=stationShiftId;}
  const saved=await opsSave(env,old,s,extra);
  return {...mvSnapshot(saved,u,(await load(env)).data),recordId:row.id};
 }

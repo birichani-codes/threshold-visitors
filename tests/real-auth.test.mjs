@@ -33,9 +33,10 @@ test('production workflows use four verified roles, real duty, gate handover, ri
  const op=async(user,operation,body)=>{const s=await call(user,'/api/security/operations');return call(user,'/api/security/operations','POST',{revision:s.revision,operation,locationId:'main',...body});};
  const company=await op(chief,'company',{name:'QA Security',contact:'QA office',startDate:'2020-01-01',endDate:'2099-01-01'});
  const guard=await op(chief,'guard',{userId:gate.body.user.id,companyId:company.data.companies[0].id,staffNumber:'QA-001'});
- const gid=guard.data.guards[0].id;
- const shift=await op(chief,'shift',{type:'Custom',gateId:'main-gate',startsAt:new Date(Date.now()-60000).toISOString(),endsAt:new Date(Date.now()+3600000).toISOString(),guardIds:[gid],supervisorId:gid});
- await op(gate,'attendance',{id:shift.data.shifts[0].id,guardId:gid,action:'in'});
+ const duty=async(user,action,body)=>{const d=await call(user,'/api/duty');return call(user,'/api/duty','POST',{revision:d.revision,action,...body});};
+ for(const officer of [gate,rec,weigh]){await duty(chief,'schedule',{userId:officer.body.user.id,locationId:'main',gateId:'main-gate',type:'Custom',startsAt:new Date(Date.now()-60000).toISOString(),endsAt:new Date(Date.now()+3600000).toISOString()});const own=await call(officer,'/api/duty');assert.equal(own.entries.length,1);await duty(officer,'in',{id:own.entries[0].id});}
+ for(const role of ['reception','weighbridge'])await duty(chief,'enforcement',{role,enabled:true});
+ assert.equal((await call(chief,'/api/duty')).entries.filter(a=>a.status==='On duty').length,3);
  const move=async(user,type,action,body,id,expected=200)=>{const s=await call(user,'/api/movements');const r=await call(user,'/api/movements','POST',{revision:s.revision,type,action,...body,...(id?{id}:{})},expected);return expected===200?r.data[type].find(x=>x.id===r.recordId):r;};
  const base={locationId:'main',gateId:'main-gate',name:'QA Driver',documentType:'National ID',documentNumber:'00012345',identityChecked:true,noticeGiven:true,visitorCount:1,companions:[]};
  const ride=await move(gate,'rides','register',{...base,plate:'QA 123 A',purpose:'Staff transport',provider:'Uber',booking:'Personal',movement:'Drop-off',passengerType:'Staff',passenger:'QA staff',entryMode:'Outside only',pickup:'Home',destination:'Main gate'});
@@ -68,6 +69,8 @@ test('production workflows use four verified roles, real duty, gate handover, ri
  assert.equal(departed.data.visits.find(v=>v.id===visit.visitId).status,'Departed');
  assert.equal((await call(chief,'/api/movements')).data.recurring[0].visits.length,1);
  assert.ok(!JSON.stringify(await call(chief,'/api/movements')).includes('00012345'));
+ for(const officer of [gate,rec,weigh]){const a=(await call(officer,'/api/duty')).entries[0];await duty(officer,'out',{id:a.id});await duty(officer,'report',{id:a.id,summary:'Completed QA shift',issues:'None',pending:'None'});}
+ const dutyReports=(await call(chief,'/api/duty')).reports;assert.equal(dutyReports.length,3);await duty(chief,'review',{id:dutyReports[0].id,note:'Reviewed QA report'});
  h.env.SECURITY_WORKFLOWS_ENABLED='false';await call(weigh,'/api/workspace','GET',undefined,401);await call(chief,'/api/movements','GET',undefined,404);
 });
 

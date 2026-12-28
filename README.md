@@ -1,6 +1,6 @@
 # Threshold — visitor management and security operations
 
-Threshold manages visitors, gates A/B/C, vehicles, accompanying adults/children, duty shifts, security incidents, goods, watchlists, temporary cover, fleet and operational summaries. This update replaces the production demo login with individual verified staff accounts. The first Super Administrator is configured as **birichani.solomon@gmail.com**. There is no shared initial password.
+Threshold manages visitors, gates A/B/C, vehicles, accompanying adults/children, duty shifts, security incidents, goods, watchlists, temporary cover, fleet and operational summaries. This update replaces the production demo login with individual verified staff accounts. The Chief Security account is configured as **birichani.solomon@gmail.com**. There is no shared initial password.
 
 ## Demo / presentation setup
 
@@ -57,7 +57,7 @@ or navigation rather than sending every arrival to reception.
 | Recurring visitors | Chief creates a reusable identity-verified profile, category, approved purpose, allowed location, receiving station and expiry. Gate registers each new visit/ride/truck via the profile; document, purpose and destination must match, and a new movement is recorded. Suspended, expired or future profiles do not authorize entry. Reception visits still need handover/admission. |
 
 Movement reports are available to Chief Security with date and registration-gate
-filters, current statuses, ride costs, provider and movement breakdowns, and CSV
+filters, current statuses, ride costs, provider and movement breakdowns, and PDF / CSV
 export. Evening/overnight counts use 18:00–06:00 EAT for demonstration only.
 The existing visitor summary remains distinct from the movement report (occupants
 and vehicles can overlap across linked records). Photo evidence is optional and
@@ -84,7 +84,7 @@ demo mode. HTTPS is still required on Render.
 - Known shared demo credentials are intentionally **not** suitable for real data.
   Restrict distribution of a hosted demo link while presenting.
 - The Summary page includes this-month-to-date and previous-month presets,
-  a calculated operational briefing, CSV export and PDF printing. Current
+  a calculated operational briefing, CSV and downloadable PDF exports. Current
   workload counters describe the time of generation, not historical month-end.
   The briefing is rule-based and makes no external AI call.
 
@@ -92,6 +92,12 @@ Do not switch a live service to demo mode. The default profile is real, and
 production still requires a durable database, encryption key, verified account
 setup and HTTPS. Changing the active branch or Render profile is a separate
 deployment decision.
+
+## Unified duty management
+
+See [Duty management and PDF reporting](docs/duty-management.md) for the
+Chief Security control panel, officer attendance, handovers, reports, and
+implementation safeguards.
 
 ## Production setup
 
