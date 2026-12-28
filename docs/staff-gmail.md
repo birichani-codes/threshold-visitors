@@ -41,7 +41,7 @@ database credentials, encryption key and Chief Security settings unchanged.
    email services show configured. Click **Send test email**, then check the
    configured Gmail inbox (and Sent/spam) for the test. Configuration status
    and API acceptance alone do not prove delivery. After confirmed receipt,
-   invite staff to their distinct email addresses and have them choose their
+   invite staff to their distinct email addresses. Invitation subjects and message bodies identify the staff name, assigned role and (in the body) sign-in email. Have them choose their
    own passwords using the time-limited links. Verify each role and assign
    the Security Officer to the proper guard, gate and duty shift.
 
