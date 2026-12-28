@@ -12,7 +12,8 @@ async function loadDuty({notify=false}={}){
  catch(err){if(currentStaff?.id===id)dutyError=err.message;}finally{if(currentStaff?.id===id)dutyLoading=false;}
 }
 function updateDutyBadge(){
- const link=$('#nav a[href="#duty"]');if(link)link.innerHTML=icon('duty')+esc(dutyChief()?'Duty management':'My duty')+(dutySnapshot?.unread?'<span class="duty-count" aria-label="'+esc(dutySnapshot.unread)+' unread updates">'+esc(dutySnapshot.unread)+'</span>':'');
+ updateStationTitle();
+ const link=$('#nav a[href="#duty"]');if(link)link.innerHTML=icon('duty')+'<span>'+esc(dutyChief()?'Duty management':'My duty')+'</span>'+(dutySnapshot?.unread?'<span class="duty-count" aria-label="'+esc(dutySnapshot.unread)+' unread updates">'+esc(dutySnapshot.unread)+'</span>':'');
  const banner=$('#duty-notice');if(!banner)return;
  if(!securityWorkflows||!currentStaff||page==='duty'||!dutySnapshot?.unread){banner.hidden=true;banner.innerHTML='';return;}
  banner.hidden=false;banner.innerHTML='<div><strong>'+esc(dutySnapshot.unread)+' '+(dutyChief()?'security duty update(s)':'assignment / handover update(s)')+'</strong><small>Review your duty inbox.</small></div><a class="button small" href="#duty">Open '+(dutyChief()?'Duty management':'My duty')+'</a>';

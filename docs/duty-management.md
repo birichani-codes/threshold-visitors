@@ -73,3 +73,23 @@ accents and punctuation are supported; other characters are represented by
 their Unicode codepoint labels in PDFs rather than silently removed.
 
 Test in an isolated development demo before changing the live Render service.
+
+## Station labels and workspace presentation
+
+The internal location key `main` is now displayed as **Facility**, not
+“Main reception”. It contains the three independent gates and the separate
+reception and weighbridge functions. The migration renames only the old
+generated location label; gate IDs, officer assignments, existing visitor
+records, and historical audit text are unchanged.
+
+On-duty Security Officers see their actual gate in the workspace header,
+and visitor/vehicle gate fields default to that gate. Without active gate
+duty, the UI asks the officer to choose rather than silently selecting
+Gate A; operational authorization is still checked by the server.
+The Chief sees all gates. Gate lists omit the redundant default facility
+suffix while retaining other facility names to distinguish separate sites.
+
+All pages use a common workspace theme, grouped role-filtered navigation,
+clear role and station labels, compact status indicators and tables, and
+responsive forms. Printable passes and downloadable PDF/CSV reports remain
+available. No staff accounts or permissions are changed by the redesign.

@@ -75,7 +75,7 @@ async function dutyView(env,u){
  const entries=all.filter(a=>dutyCanSee(u,a)).map(a=>({...a,status:dutyStatus(a,at),seen:d.seen[a.id]===dutyMarker(a),report:d.reports.find(r=>r.assignmentId===a.id)?{id:d.reports.find(r=>r.assignmentId===a.id).id,reviewedAt:d.reports.find(r=>r.assignmentId===a.id).reviewedAt||null}:null}));
  // Only the person's own assignments, reports, handovers and incident history leave this endpoint for an officer.
  const handovers=[...d.handovers,...dutyLegacyHandovers(s,all)].filter(h=>chief||h.fromUserId===u.id||h.toUserId===u.id).sort((a,b)=>b.at.localeCompare(a.at));
- const reports=d.reports.filter(r=>chief||r.userId===u.id);
+ const reports=d.reports.filter(r=>chief||r.userId===u.id).map(r=>r.locationId==='main'&&r.location==='Main reception'?{...r,location:'Facility'}:r);
  const incidents=s.incidents.filter(i=>chief||(i.duty?.actorId?i.duty.actorId===u.id:i.by===u.email)).map(i=>({id:i.id,reference:i.reference,title:i.title,description:i.description,severity:i.severity,status:i.status,reportedAt:i.reportedAt,by:i.by,locationId:i.locationId,station:i.station||s.gates.find(g=>g.id===i.gateId)?.name||'Gate',updates:i.updates||[]}));
  const candidates=chief?[]:all.filter(x=>x.userId!==u.id&&x.role===u.role&&opsOwnSite(u,x.locationId)&&x.available&&!x.cancelledAt&&Date.parse(x.endsAt)>at&&entries.some(a=>a.role===x.role&&a.locationId===x.locationId&&a.gateId===x.gateId)).map(({id,name,role,locationId,gateId,station,startsAt,endsAt})=>({id,name,role,locationId,gateId,station,startsAt,endsAt}));
  const w=chief?(await load(env)).data:null,m=mvData(s);

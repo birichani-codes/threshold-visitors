@@ -6,7 +6,7 @@ const movementLabels={rides:'Ride-hailing',trucks:'Weighbridge',retained:'Retain
 const movementOpen=r=>!['Completed','Cancelled','Departed','Collected'].includes(r.status);
 const movementData=()=>movementSnapshot?.data||{rides:[],trucks:[],retained:[],recurring:[]};
 const movementGateName=id=>movementSnapshot?.gates.find(g=>g.id===id)?.name||'—';
-const movementLocationName=id=>movementSnapshot?.locations.find(l=>l.id===id)?.name||id;
+const movementLocationName=id=>movementSnapshot?.locations.find(l=>l.id===id)?.name||(id==='main'?'Facility':id);
 const movementGuard=()=>staffCan(['admin','security']);
 const movementChief=()=>staffCan(['admin']);
 const movementWeigh=()=>staffCan(['admin','weighbridge']);
@@ -94,7 +94,7 @@ function movementDetail(type,id){
  modal(type==='recurring'?r.name:r.plate+' · '+r.reference,alerts+mvDL(common.concat(fields))+details+photos+'<div class="detail-actions">'+movementActions(type,r)+'</div><h3>Movement history</h3>'+opsRows(['Time (EAT)','Officer','Action','Remarks'],(r.history||[]).slice().reverse().map(e=>[stamp(e.at),esc(e.by),esc(e.action),esc(e.note)])),null,null);
 }
 function movementLocField(value=''){const sites=movementSnapshot.locations.filter(l=>l.active);return opsChoices('locationId','Location *',sites,value||sites[0]?.id);}
-function movementGateField(location='',value=''){const gates=movementSnapshot.gates.filter(g=>g.active&&(!location||g.locationId===location));return opsChoices('gateId','Gate *',gates.map(g=>({...g,name:g.name+' · '+movementLocationName(g.locationId)})),value||gates[0]?.id);}
+function movementGateField(location='',value=''){const gates=movementSnapshot.gates.filter(g=>g.active&&(!location||g.locationId===location));return '<label class="field">Gate *<select name="gateId" required>'+workspaceGateOptions(gates,value,movementLocationName)+'</select></label>';}
 function movementNote(label='Remarks *'){return '<label class="field full">'+esc(label)+'<textarea name="note" required maxlength="500"></textarea></label>';}
 function movementIdentity(label='Driver',person={}){
  return field('name',label+' full name *',person.name||'','required maxlength="100"')+phoneField('phone',label+' contact (optional)')+opsChoices('documentType','Identification type *',['National ID','Passport','Other document'],person.documentType||'National ID')+field('documentNumber','Document number *','','required maxlength="30" autocomplete="off"')+field('documentExpiry','Document expiry (if printed)','','type="date"')+'<label class="check full"><input type="checkbox" name="identityChecked" required>Physically inspected identification; adult aged 18 or older.</label><label class="check full"><input type="checkbox" name="noticeGiven" required>All adults received the identification record notice.</label>';
@@ -117,7 +117,7 @@ function movementForm(type,action,id,title,body,label='Save',mapper=async x=>x,s
  });
  setup?.();
 }
-function movementSyncGate(){const loc=$('[name="locationId"]'),gate=$('[name="gateId"]');if(loc&&gate){const update=()=>{gate.innerHTML=movementSnapshot.gates.filter(g=>g.active&&g.locationId===loc.value).map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join('');};loc.addEventListener('change',update);update();}}
+function movementSyncGate(){const loc=$('[name="locationId"]'),gate=$('[name="gateId"]');if(loc&&gate){const update=()=>{gate.innerHTML=workspaceGateOptions(movementSnapshot.gates.filter(g=>g.active&&g.locationId===loc.value),gate.value,movementLocationName);};loc.addEventListener('change',update);update();}}
 function movementRegister(type,profile=null){
  if(type==='recurring'){
   const until=new Date(Date.now()+90*86400000);const hosts=state.people.filter(p=>p.active).map(p=>({id:p.id,name:p.name+' · Room '+(getRoom(p.room)?.name||'—')}));
