@@ -161,15 +161,16 @@ test('Gmail API staff delivery uses send-only OAuth and preserves independent Ch
  const {login,code}=await emailOwner(h);
  const chief=await raw(h.env,'/api/auth/mfa/complete','POST',{code},login.cookie);
  assert.equal(chief.status,200);
- const sample=[['David','security'],['Grace','reception'],['Samuel','weighbridge']];
- for(const [name,role] of sample){
+ const sample=[['David Otieno','security','Security Officer'],['Grace Njeri','reception','Reception Officer'],['Samuel Kiptoo','weighbridge','Weighbridge Supervisor']];
+ for(const [name,role,label] of sample){
   const email='staff-sender+'+role+'@gmail.com';
   const r=await raw(h.env,'/api/staff/invite','POST',{name,email,role},chief.cookie);
   assert.equal(r.status,201,JSON.stringify(r.body));
   const {header,text}=gmail.at(-1);
   assert.ok(header.includes('From: Threshold <staff-sender@gmail.com>'));
   assert.ok(header.includes('To: '+email+'\r\n'));
-  assert.ok(header.includes('Subject: Your Threshold staff invitation'));
+  assert.ok(header.includes('Subject: Threshold invitation: '+name+' - '+label+'\r\n'));
+  assert.ok(text.includes('Hello '+name+','));assert.ok(text.includes('as '+label+'.'));assert.ok(text.includes('Login email: '+email));
   const token=text.match(/\/#account-link\/invite\/([a-f0-9]{64})/)[1];
   assert.ok(!JSON.stringify(r.body).includes(token));
   assert.equal((await raw(h.env,'/api/auth/login','POST',{email,password})).status,401);
@@ -193,6 +194,23 @@ test('Gmail API staff delivery uses send-only OAuth and preserves independent Ch
  const list=await raw(h.env,'/api/staff','GET',null,chief.cookie);
  assert.equal(list.body.emailReady,true);assert.equal(list.body.chiefEmailReady,true);assert.equal(list.body.staffEmailProvider,'gmail');
  assert.ok(!JSON.stringify(list.body).includes('fake-secret'));assert.ok(!JSON.stringify(list.body).includes('fake-refresh'));
+ // Long non-ASCII names must render without injected headers or split UTF-8.
+ const originalName='Élodie 王 '+ 'Á'.repeat(30)+'\r\nBcc: unwanted@example.test';
+ const expectedName=originalName.replace(/\s+/g,' ');
+ const unicodeEmail='staff-sender+unicode@gmail.com';
+ const unicode=await raw(h.env,'/api/staff/invite','POST',{email:unicodeEmail,name:originalName,role:'reception'},chief.cookie);
+ assert.equal(unicode.status,201,JSON.stringify(unicode.body));
+ const latest=gmail.at(-1);
+ assert.ok(!/\r\nBcc:/i.test(latest.header));
+ const lines=latest.header.split('\r\n');
+ const subjectLines=lines.slice(lines.findIndex(line=>line.startsWith('Subject: ')),lines.findIndex(line=>line.startsWith('MIME-Version:')));
+ assert.ok(subjectLines.every(line=>line.length<=78));
+ const encoded=subjectLines.join(' ').match(/=\?UTF-8\?B\?([^?]+)\?=/g);
+ const decoded=encoded.map(word=>Buffer.from(word.slice(10,-2),'base64').toString('utf8')).join('');
+ assert.equal(decoded,'Threshold invitation: '+expectedName+' - Reception Officer');
+ assert.ok(latest.text.includes('Hello '+expectedName+','));
+ assert.ok(latest.text.includes('Login email: '+unicodeEmail));
+
 });
 test('Gmail sender missing credentials or rejected OAuth never falls back to Resend or exposes tokens',async t=>{
  const h=await harness(t),chief=await owner(h),before=h.sent.length;
@@ -211,4 +229,15 @@ test('Gmail sender missing credentials or rejected OAuth never falls back to Res
  globalThis.fetch=async url=>{assert.equal(url,'https://oauth2.googleapis.com/token');return Response.json({access_token:'fake-access',scope:'https://mail.google.com/'});};
  assert.equal((await invite()).status,502);
  assert.equal(h.sent.length,before);
+});
+
+test('Resend invitations include the verified staff identity and assigned role without header controls',async t=>{
+ const h=await harness(t);h.env.SECURITY_WORKFLOWS_ENABLED='true';const chief=await owner(h);
+ const email='staff@example.test',name='Mary\r\nWambui';
+ const r=await raw(h.env,'/api/staff/invite','POST',{email,name,role:'weighbridge'},chief.cookie);
+ assert.equal(r.status,201,JSON.stringify(r.body));const msg=h.sent.at(-1);
+ assert.equal(msg.subject,'Threshold invitation: Mary Wambui - Weighbridge Supervisor');
+ assert.ok(msg.text.includes('Hello Mary Wambui,'));assert.ok(msg.text.includes('Login email: '+email));assert.ok(msg.text.includes('Weighbridge Supervisor'));
+ const code=h.token('invite');assert.equal((await raw(h.env,'/api/auth/complete-link','POST',{purpose:'invite',token:code,password})).status,200);
+ assert.equal((await raw(h.env,'/api/auth/login','POST',{email,password})).body.user.role,'weighbridge');
 });
