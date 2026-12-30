@@ -35,3 +35,17 @@ do not get operational access; Chief may reassign them explicitly.
 Smoke-test with approved test users on a separate test database before real
 operational use. Do not disable the feature after real movements have started
 without reconciling open holds and movements; it hides the operational registers.
+
+### Visitor destinations without a directory entry
+
+The Personnel & Rooms directory is recommended, not required for ordinary
+gate-to-reception visitor registration. At the destination step, choose a
+directory host and room or select **Enter destination manually**. For manual
+entry, the department, room, office, or receiving point is required; the
+person's name can be left blank if unknown. The actual selected gate establishes
+the visit's location and the server still checks the officer's duty, location
+access, identity, pass expiry, and restrictions. Reception must receive and
+approve the handover before admission. Manual entries do not create personnel
+records or queue SMS messages. Existing directory-based visits retain their
+normal SMS behavior. Authorized recurring visitors still must use their approved
+directory destination; dedicated movement workflows remain separate.

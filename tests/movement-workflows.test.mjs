@@ -152,3 +152,28 @@ test('Expired recurring profiles, retained visitor cars and retained rides are h
  await action('gate','retained','collector',collector,retained.id);await action('chief','retained','authorize',{ownerConfirmed:true,note:'Owner confirmed'},retained.id);await action('gate','retained','collect',{...sampleIdentity('Demo personal driver','00099999'),gateId:'main-gate',identityConfirmed:true,note:'Personal driver collected vehicle'},retained.id);
  assert.equal((await call('chief','/api/workspace')).body.data.visits.find(v=>v.id===id).status,'Departed');
 });
+
+test('ad hoc destinations work with an empty directory, preserve gate/reception approval, and never queue host SMS',async t=>{
+ const {env,call}=await make(t);
+ env.db.prepare('INSERT INTO workspace (id,revision,data) VALUES (1,1,?)').run(JSON.stringify({rooms:[],people:[],visits:[],messages:[],audit:[]}));
+ const snapshot=(await call('gate','/api/workspace')).body;
+ const input={...common,...sampleIdentity('Test Walk-in','00088888'),revision:snapshot.revision,transport:'On foot',purposeCategory:'Official',destinationMode:'manual',manualHost:'Unregistered contact',manualDestination:'Finance enquiry',expiresAt:new Date(Date.now()+3600000).toISOString()};
+ for(const bad of [{manualDestination:' '},{gateId:'missing'},{host:'p1'},{recurringId:'fake'},{destinationMode:'incorrect'}]){
+  const result=await call('gate','/api/visits','POST',{...input,...bad});assert.equal(result.status,400,JSON.stringify(result.body));
+ }
+ // Use the known valid fixture for a photo saved without an SMS outbox row.
+ const img='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=';
+ const registered=await call('gate','/api/visits','POST',{...input,photoNotice:true,arrivalPhoto:{caption:'QA arrival',dataUrl:img}});assert.equal(registered.status,201,JSON.stringify(registered.body));
+ const id=registered.body.visitId,path='/api/visits/'+id,v=registered.body.data.visits[0];assert.equal(v.host,null);assert.equal(v.hostName,'Unregistered contact');assert.equal(v.roomName,'Finance enquiry');assert.equal(v.destinationMode,'manual');assert.equal(v.gateId,'main-gate');assert.equal(v.receptionHandover.status,'Awaiting reception');
+ assert.equal(env.db.prepare('SELECT count(*) AS n FROM sms_outbox').get().n,0);
+ assert.equal(env.db.prepare('SELECT count(*) AS n FROM security_photos WHERE entity_id=?').get(id).n,1);
+ assert.equal(registered.body.data.people.length,0);assert.equal(registered.body.data.rooms.length,0);
+ let forged=structuredClone(registered.body);forged.data.visits[0].roomName='Changed';assert.equal((await call('gate','/api/workspace','PUT',forged)).status,400);
+ assert.equal((await call('reception',path+'/response','POST',{revision:registered.body.revision,response:'Approved'})).status,409);
+ const ack=await call('reception',path+'/handover','POST',{revision:registered.body.revision});assert.equal(ack.status,200,JSON.stringify(ack.body));
+ const confirmed=await call('reception',path+'/response','POST',{revision:ack.body.revision,response:'Approved',note:'Destination confirmed'});assert.equal(confirmed.status,200);
+ const body=structuredClone(confirmed.body);body.data.visits[0].status='Inside';
+ const admitted=await call('reception','/api/workspace','PUT',body);assert.equal(admitted.status,200,JSON.stringify(admitted.body));
+ const departed=await call('gate',path+'/checkout','POST',{revision:admitted.body.revision,gateId:'main-gate'});assert.equal(departed.status,200,JSON.stringify(departed.body));assert.equal(departed.body.data.visits[0].status,'Departed');
+ const second=await call('gate','/api/visits','POST',{...input,revision:departed.body.revision,manualHost:'',manualDestination:'Reception enquiry'});assert.equal(second.status,201,JSON.stringify(second.body));assert.equal(second.body.data.visits[0].hostName,'Not specified');
+});

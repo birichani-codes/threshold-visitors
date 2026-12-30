@@ -3,7 +3,7 @@ async function checkoutVisit(env,id,input,actor,duty=null){
  if(visit.status==='Departed')return {...publicSnapshot(previous),alreadyCheckedOut:true};
  checkedRevision(previous,input);if(visit.status!=='Inside')throw new ApiError(409,'Only visitors recorded inside can be checked out.');
  const at=new Date().toISOString();applyRosterCheckout(visit,input,at,duty);
- previous.data.audit.unshift({id:crypto.randomUUID(),text:'Recorded departure for '+visit.name+' · '+(input.participantIds?input.participantIds.length+' person(s)':'all remaining people')+' · Room '+visit.roomName,at,actor});
+ previous.data.audit.unshift({id:crypto.randomUUID(),text:'Recorded departure for '+visit.name+' · '+(input.participantIds?input.participantIds.length+' person(s)':'all remaining people')+' · '+(visit.destinationMode==='manual'?'':'Room ')+visit.roomName,at,actor});
  return persist(env,previous,previous.data);
 }
 function visitorPass(visit){
