@@ -49,3 +49,7 @@ approve the handover before admission. Manual entries do not create personnel
 records or queue SMS messages. Existing directory-based visits retain their
 normal SMS behavior. Authorized recurring visitors still must use their approved
 directory destination; dedicated movement workflows remain separate.
+
+### Identification document validity at registration
+
+The gate officer selects the actual document inspected. The same rules apply to the lead visitor, accompanying adults, ride-hailing and truck drivers, recurring profiles and authorized vehicle collectors. National ID and other documents have an optional expiry if printed; passport and driving licence require an actual, unexpired date; birth certificate and approved identification exception have no expiry input. The date is checked on the server against the Nairobi calendar date. Children's existing name, age and guardian workflow does not collect document numbers. The visitor pass expiry remains separate. Existing records remain unchanged; existing recurring profiles retain their registered document type for identity matching. Older watchlist restrictions recorded as Other document also match newly classified birth certificates and driving licences with the same document number, and vice versa, so officers may need to resolve a conservative match.

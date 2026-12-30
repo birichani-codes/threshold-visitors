@@ -16,3 +16,14 @@ test('adult ID exceptions require supervisor authority; legacy groups remain int
 test('a former lead is excluded from reprinted passes after leaving with their children',async()=>{const env=context(),r=await registration(env,{visitorCount:3,companions:[adult(),child()]});const b=await admit(env,r.body.visitId);const out=await call(env,'/api/visits/'+r.body.visitId+'/checkout','POST',{revision:b.revision,participantIds:['lead','child-c']});assert.equal(out.status,200);const pass=(await call(env,'/api/visits/'+r.body.visitId+'/pass')).body;assert.equal(pass.valid,true);assert.equal(pass.visitorCount,1);assert.equal(pass.members.length,1);assert.equal(pass.members[0].name,'Test Other Adult');assert.ok(pass.name.startsWith('Arrival V-'));});
 
 test('roster updates through workspace cannot rewrite names, identities, guardian links or headcounts',async()=>{const env=context(),r=await registration(env,{visitorCount:3,companions:[adult(),child()]});for(const change of [v=>v.companions[0].name='Replaced',v=>v.companions[0].identityMasked='forged',v=>v.companions[1].guardianId='adult-b',v=>v.companions.pop(),v=>v.rosterVersion=0,v=>v.leadDeparture=new Date().toISOString()]){const b=(await call(env)).body;change(b.data.visits.find(v=>v.id===r.body.visitId));assert.equal((await call(env,'/api/workspace','PUT',b)).status,400);}const current=(await call(env)).body;assert.equal((await call(env,'/api/workspace','PUT',current)).status,200);const raw=JSON.parse(env.db.prepare('SELECT data FROM workspace').get().data);assert.ok(raw.visits[0].companions[0].identityEnc);});
+
+test('adult companion identification enforces the same expiry policy as the lead',async()=>{
+ const future=new Date(Date.now()+10*86400000).toISOString().slice(0,10);
+ for(const [type,expiry,status] of [['National ID','',201],['Birth certificate','',201],['Birth certificate',future,400],['Passport','',400],['Passport',future,201],['Driving licence','',400],['Driving licence',future,201],['Other document','',201]]){
+  const env=context(),r=await registration(env,{visitorCount:2,companions:[adult({documentType:type,documentNumber:'88776655',documentExpiry:expiry})]});
+  assert.equal(r.status,status,JSON.stringify({type,expiry,body:r.body}));
+  if(status===201)assert.equal(r.body.data.visits[0].companions[0].documentExpiry,expiry);
+  else assert.equal((await call(env)).body.revision,0);
+  env.db.close();
+ }
+});

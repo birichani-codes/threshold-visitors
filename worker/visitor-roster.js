@@ -18,7 +18,7 @@ async function prepareRoster(env,input,user){
    person.age=row.age;person.guardianId=required(row.guardianId,'Accompanying adult / guardian',64);
   }else{
    if(row.age!==undefined&&row.age!==null&&(!Number.isInteger(row.age)||row.age<18||row.age>120))throw new ApiError(400,'An adult is 18 or older.');
-   const type=opsEnum(row.documentType,['National ID','Passport','Other document','Approved exception'],'adult identification type');person.documentType=type;
+   const type=opsEnum(row.documentType,[...identityDocumentTypes,'Approved exception'],'adult identification type');person.documentType=type;
    if(type==='Approved exception'){requireStaffRole(user,['admin','supervisor']);person.exceptionReason=required(row.exceptionReason,'Adult identification exception reason',300);person.identityMasked='Exception recorded';}
    else{
     const number=required(row.documentNumber,'Adult document number',30).toUpperCase();
@@ -27,7 +27,7 @@ async function prepareRoster(env,input,user){
     const key=type+':'+number;if(documents.has(key))throw new ApiError(400,'Each adult must use their own identification document.');documents.add(key);
     person.identityEnc=await seal(env,number);person.identityMasked=masked(number);person.identityChecked=true;
    }
-   const expiry=optional(row.documentExpiry,'Adult document expiry',10);if(expiry&&(!/^\d{4}-\d{2}-\d{2}$/.test(expiry)||!Number.isFinite(Date.parse(expiry))||new Date(expiry).toISOString().slice(0,10)!==expiry||expiry<dateKE(new Date())))throw new ApiError(400,'Adult document expiry is invalid or has passed.');person.documentExpiry=expiry;
+   person.documentExpiry=validateDocumentExpiry(type,row.documentExpiry,'Adult document expiry');
   }
   result.push(person);
  }
