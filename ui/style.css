@@ -57,3 +57,20 @@ dialog{padding:0;overflow:hidden;border-radius:20px;width:min(680px,calc(100% - 
 .duty-note{white-space:pre-wrap;overflow-wrap:anywhere}
 
 #duty-gate-wrap[hidden]{display:none!important}
+
+/* Print only the scoped, privacy-minimized visitor register rather than the application shell. */
+@page visitorRegister {size:A4 landscape;margin:10mm}
+@media print{
+ body.printing-visitor-register #print-area{page:visitorRegister;display:block!important;width:100%;margin:0;padding:0;color:#111;background:white}
+ .visitor-register-print{font-family:Arial,sans-serif;font-size:9pt;width:100%;color:#111;line-height:1.35}
+ .visitor-register-print header{padding-bottom:5mm;border-bottom:1px solid #333;margin-bottom:4mm}
+ .visitor-register-print .print-brand{font-size:10pt;font-weight:bold;letter-spacing:1px}
+ .visitor-register-print h1{font-size:20pt;margin:2mm 0}
+ .visitor-register-print p{margin:2mm 0}
+ .visitor-register-print table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed}
+ .visitor-register-print thead{display:table-header-group}
+ .visitor-register-print tr{break-inside:avoid}
+ .visitor-register-print th,.visitor-register-print td{padding:2mm;border:1px solid #aaa;vertical-align:top;overflow-wrap:anywhere;text-align:left;white-space:normal;font-size:9pt}
+ .visitor-register-print th{font-weight:bold;background:#eee}
+ .visitor-register-print .print-footnote{font-size:8pt;margin-top:4mm}
+}
