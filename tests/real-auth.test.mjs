@@ -65,7 +65,8 @@ test('production workflows use four verified roles, real duty, gate handover, ri
  approved.data.visits.find(v=>v.id===visit.visitId).status='Inside';
  const admitted=await call(rec,'/api/workspace','PUT',approved);
  await call(rec,path+'/checkout','POST',{revision:admitted.revision,gateId:'main-gate'},403);
- const departed=await call(gate,path+'/checkout','POST',{revision:admitted.revision,gateId:'main-gate'});
+ const cleared=await call(rec,path+'/departure-clearance','POST',{revision:admitted.revision});
+ const departed=await call(gate,path+'/checkout','POST',{revision:cleared.revision,gateId:'main-gate'});
  assert.equal(departed.data.visits.find(v=>v.id===visit.visitId).status,'Departed');
  assert.equal((await call(chief,'/api/movements')).data.recurring[0].visits.length,1);
  assert.ok(!JSON.stringify(await call(chief,'/api/movements')).includes('00012345'));

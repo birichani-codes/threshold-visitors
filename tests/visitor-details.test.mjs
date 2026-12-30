@@ -32,7 +32,7 @@ test('dashboard and occupancy calculations count people and preserve legacy purp
  assert.equal(scope.visitPurpose({purposeCategory:'Other',purposeOther:'Delivery'}),'Other: Delivery');
 });
 
-test('visitor document expiry follows the selected identification type, independent of pass validity',async()=>{
+test('visitor document expiry follows the selected identification type, without a fixed pass expiry',async()=>{
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const future=new Date(Date.now()+10*86400000).toISOString().slice(0,10);
  const past=new Date(Date.now()-10*86400000).toISOString().slice(0,10);
@@ -46,7 +46,7 @@ test('visitor document expiry follows the selected identification type, independ
  ]){
   const env=context(),r=await registration(env,{documentType:type,documentNumber:type==='National ID'?'00012345':'QA-123456',documentExpiry:expiry,exceptionReason:'Test authorization'});
   assert.equal(r.status,status,JSON.stringify({type,expiry,body:r.body}));
-  if(status===201){const visit=r.body.data.visits[0];assert.equal(visit.documentType,type);assert.equal(visit.documentExpiry,expiry);assert.ok(Date.parse(visit.expiresAt)>Date.now());}
+  if(status===201){const visit=r.body.data.visits[0];assert.equal(visit.documentType,type);assert.equal(visit.documentExpiry,expiry);assert.equal(visit.expiresAt,undefined);}
   else{assert.equal((await call(env)).body.revision,0);assert.equal((await call(env,'/api/sms')).body.messages.length,0);}
   env.db.close();
  }

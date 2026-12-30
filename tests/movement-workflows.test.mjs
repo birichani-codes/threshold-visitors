@@ -112,7 +112,8 @@ test('Recurring visitors and recurring weighbridge drivers have bounded access a
  await action('chief','recurring','suspend',{note:'Suspended during waiting'},p.id);
  assert.equal((await call('reception','/api/workspace','PUT',body)).status,403);await action('chief','recurring','reinstate',{note:'Restored'},p.id);
  const admit=await call('reception','/api/workspace','PUT',body);assert.equal(admit.status,200,JSON.stringify(admit.body));
- const depart=await call('gate',path+'/checkout','POST',{revision:admit.body.revision,gateId:'main-gate'});assert.equal(depart.status,200);await visitor();
+ const clearedVisit=await call('reception',path+'/departure-clearance','POST',{revision:admit.body.revision});assert.equal(clearedVisit.status,200,JSON.stringify(clearedVisit.body));
+ const depart=await call('gate',path+'/checkout','POST',{revision:clearedVisit.body.revision,gateId:'main-gate'});assert.equal(depart.status,200);await visitor();
  assert.equal((await get()).data.recurring.find(r=>r.id===p.id).visits.length,2);
  const driver=await action('chief','recurring','register',profile({...sampleIdentity('Repeat Trucker','00044444'),category:'Regular driver',route:'Weighbridge',destination:'Demo Stores',purpose:'Cargo delivery',hostId:undefined}));
  await action('gate','trucks','register',truck({...sampleIdentity('Repeat Trucker','00044444'),recurringId:driver.id,recipient:'Wrong receiver'}),null,403);
@@ -146,7 +147,8 @@ test('Expired recurring profiles, retained visitor cars and retained rides are h
  const ack=await call('reception',path+'/handover','POST',{revision:arrival.body.revision});
  const appr=await call('reception',path+'/response','POST',{revision:ack.body.revision,response:'Approved'});
  const admitBody=structuredClone(appr.body),v=admitBody.data.visits.find(x=>x.id===id);v.status='Inside';v.admitted=new Date().toISOString();const admit=await call('reception','/api/workspace','PUT',admitBody);assert.equal(admit.status,200);
- const dep=await call('gate',path+'/checkout','POST',{revision:admit.body.revision,gateId:'main-gate'});assert.equal(dep.status,200);
+ const clearedVisit=await call('reception',path+'/departure-clearance','POST',{revision:admit.body.revision});assert.equal(clearedVisit.status,200,JSON.stringify(clearedVisit.body));
+ const dep=await call('gate',path+'/checkout','POST',{revision:clearedVisit.body.revision,gateId:'main-gate'});assert.equal(dep.status,200);
  const retained=await action('gate','retained','register',retain({plate:'QA 222 V',owner:'Sample Car Owner',sourceType:'visits',sourceId:id}));assert.equal(retained.sourceId,id);
  await action('gate','rides','register',ride({plate:retained.plate}),null,409);
  await action('gate','retained','collector',collector,retained.id);await action('chief','retained','authorize',{ownerConfirmed:true,note:'Owner confirmed'},retained.id);await action('gate','retained','collect',{...sampleIdentity('Demo personal driver','00099999'),gateId:'main-gate',identityConfirmed:true,note:'Personal driver collected vehicle'},retained.id);
@@ -174,7 +176,8 @@ test('ad hoc destinations work with an empty directory, preserve gate/reception 
  const confirmed=await call('reception',path+'/response','POST',{revision:ack.body.revision,response:'Approved',note:'Destination confirmed'});assert.equal(confirmed.status,200);
  const body=structuredClone(confirmed.body);body.data.visits[0].status='Inside';
  const admitted=await call('reception','/api/workspace','PUT',body);assert.equal(admitted.status,200,JSON.stringify(admitted.body));
- const departed=await call('gate',path+'/checkout','POST',{revision:admitted.body.revision,gateId:'main-gate'});assert.equal(departed.status,200,JSON.stringify(departed.body));assert.equal(departed.body.data.visits[0].status,'Departed');
+ const clearedVisit=await call('reception',path+'/departure-clearance','POST',{revision:admitted.body.revision});assert.equal(clearedVisit.status,200,JSON.stringify(clearedVisit.body));
+ const departed=await call('gate',path+'/checkout','POST',{revision:clearedVisit.body.revision,gateId:'main-gate'});assert.equal(departed.status,200,JSON.stringify(departed.body));assert.equal(departed.body.data.visits[0].status,'Departed');
  const second=await call('gate','/api/visits','POST',{...input,revision:departed.body.revision,manualHost:'',manualDestination:'Reception enquiry'});assert.equal(second.status,201,JSON.stringify(second.body));assert.equal(second.body.data.visits[0].hostName,'Not specified');
 });
 
@@ -188,4 +191,44 @@ test('vehicle and recurring registration requires applicable dates and rejects d
  const delivery=await action('gate','trucks','register',truck({documentType:'Birth certificate'}));assert.equal(delivery.driver.documentExpiry,'');
  await action('chief','recurring','register',profile({documentType:'Passport'}),null,400);
  const regular=await action('chief','recurring','register',profile({documentType:'Passport',documentExpiry:FUTURE}));assert.equal(regular.documentExpiry,FUTURE);
+});
+
+test('event-based visits remain on the roll call through long stays, partial reception clearance and physical gate checkout',async t=>{
+ const {env,call}=await make(t);
+ const start=(await call('gate','/api/workspace')).body;
+ const created=await call('gate','/api/visits','POST',{...common,...sampleIdentity('QA Event Lead','00077881'),revision:start.revision,host:'p1',transport:'On foot',purposeCategory:'Official',visitorCount:3,companions:[{id:'qa-adult',category:'Adult',name:'QA Adult',documentType:'National ID',documentNumber:'00077882',identityChecked:true},{id:'qa-child',category:'Child',name:'QA Child',age:9,guardianId:'lead'}]});
+ assert.equal(created.status,201,JSON.stringify(created.body));const id=created.body.visitId,path='/api/visits/'+id,visit=b=>b.data.visits.find(v=>v.id===id);
+ assert.equal(visit(created.body).expiresAt,undefined);
+ assert.equal((await call('reception',path+'/departure-clearance','POST',{revision:created.body.revision})).status,409);
+ const waitingRoll=(await call('chief','/api/security/roll-call')).body;assert.equal(waitingRoll.waitingVisits.find(v=>v.id===id).count,3);
+ const received=await call('reception',path+'/handover','POST',{revision:created.body.revision});assert.equal(received.status,200);
+ const approved=await call('reception',path+'/response','POST',{revision:received.body.revision,response:'Approved'});assert.equal(approved.status,200);
+ visit(approved.body).status='Inside';const admitted=await call('reception','/api/workspace','PUT',approved.body);assert.equal(admitted.status,200,JSON.stringify(admitted.body));
+ // Simulate a visitor admitted on a previous EAT date, carrying an old pass deadline.
+ const raw=JSON.parse(env.db.prepare('SELECT data FROM workspace').get().data),old=visit({data:raw});
+ old.arrival=new Date(Date.now()-26*3600000).toISOString();old.admitted=new Date(Date.now()-25*3600000).toISOString();old.expiresAt=new Date(Date.now()-18*3600000).toISOString();env.db.prepare('UPDATE workspace SET data=?').run(JSON.stringify(raw));
+ let snap=(await call('gate','/api/workspace')).body;
+ let pass=(await call('gate',path+'/pass')).body;assert.equal(pass.valid,true);assert.equal(pass.expiresAt,undefined);
+ let roll=(await call('chief','/api/security/roll-call')).body;assert.equal(roll.visits.find(v=>v.id===id).needsReview,true);assert.equal(roll.visits.find(v=>v.id===id).count,3);
+ assert.ok((await call('chief','/api/duty')).body.pending.visitsNeedingReview>=1);
+ assert.equal((await call('gate',path+'/checkout','POST',{revision:snap.revision,gateId:'main-gate'})).status,409);
+ assert.equal((await call('gate',path+'/departure-clearance','POST',{revision:snap.revision})).status,403);
+ assert.equal((await call('reception',path+'/departure-clearance','POST',{revision:snap.revision,participantIds:['qa-child']})).status,400);
+ const forged=structuredClone(snap);visit(forged).departureClearances=[{participantIds:['lead','qa-child','qa-adult'],at:new Date().toISOString(),by:'fake'}];assert.equal((await call('gate','/api/workspace','PUT',forged)).status,400);
+ const forgedDepart=structuredClone(snap);visit(forgedDepart).status='Departed';assert.equal((await call('gate','/api/workspace','PUT',forgedDepart)).status,409);
+ const cleared=await call('reception',path+'/departure-clearance','POST',{revision:snap.revision,participantIds:['qa-adult'],at:'1900-01-01',by:'fake',note:'Meeting finished for one guest'});assert.equal(cleared.status,200,JSON.stringify(cleared.body));
+ assert.equal(visit(cleared.body).status,'Inside');assert.equal(visit(cleared.body).departureClearances[0].by,'reception@minib.example');assert.ok(Date.parse(visit(cleared.body).departureClearances[0].at)>Date.now()-60000);
+ pass=(await call('gate',path+'/pass')).body;assert.equal(pass.status,'Partially cleared');assert.equal(pass.valid,true);assert.equal(pass.visitorCount,3);
+ roll=(await call('chief','/api/security/roll-call')).body;assert.equal(roll.visits.find(v=>v.id===id).clearedPeople,1);assert.equal(roll.visits.find(v=>v.id===id).count,3);
+ assert.equal((await call('reception',path+'/departure-clearance','POST',{revision:cleared.body.revision,participantIds:['qa-adult']})).status,409);
+ assert.equal((await call('gate',path+'/checkout','POST',{revision:cleared.body.revision,gateId:'main-gate',participantIds:['lead','qa-child']})).status,409);
+ assert.equal((await call('reception',path+'/checkout','POST',{revision:cleared.body.revision,gateId:'main-gate',participantIds:['qa-adult']})).status,403);
+ const partial=await call('gate',path+'/checkout','POST',{revision:cleared.body.revision,gateId:'main-gate',participantIds:['qa-adult']});assert.equal(partial.status,200,JSON.stringify(partial.body));assert.equal(visit(partial.body).status,'Inside');assert.equal((await call('gate',path+'/pass')).body.visitorCount,2);
+ assert.equal((await call('reception',path+'/departure-clearance','POST',{revision:cleared.body.revision})).status,409);
+ const lastClear=await call('reception',path+'/departure-clearance','POST',{revision:partial.body.revision});assert.equal(lastClear.status,200,JSON.stringify(lastClear.body));
+ pass=(await call('gate',path+'/pass')).body;assert.equal(pass.valid,true);assert.equal(pass.status,'Cleared for departure');
+ roll=(await call('chief','/api/security/roll-call')).body;assert.equal(roll.visits.find(v=>v.id===id).count,2);
+ const final=await call('gate',path+'/checkout','POST',{revision:lastClear.body.revision,gateId:'main-gate'});assert.equal(final.status,200,JSON.stringify(final.body));assert.equal(visit(final.body).status,'Departed');assert.equal(visit(final.body).departureClearances.length,2);assert.equal(visit(final.body).expiresAt,old.expiresAt);assert.ok(Date.parse(visit(final.body).departure)>Date.parse(old.arrival));
+ pass=(await call('gate',path+'/pass')).body;assert.equal(pass.valid,false);assert.equal(pass.status,'Departed');
+ assert.ok(!(await call('chief','/api/security/roll-call')).body.visits.some(v=>v.id===id));
 });

@@ -8,7 +8,7 @@ async function sendSms(env,id,providerFetch=fetch){
  const row=await env.DB.prepare('SELECT * FROM sms_outbox WHERE id = ?').bind(id).first();if(!row)throw new ApiError(404,'SMS record not found.');
  if(!['Queued','Failed','Not configured','Missing number'].includes(row.status))throw new ApiError(409,'This message is already being processed or accepted. It will not be sent again.');
  const snapshot=await load(env),visit=snapshot.data.visits.find(v=>v.id===row.visit_id);if(!visit||visit.sample)throw new ApiError(400,'Sample records cannot send SMS. Register a real visitor instead.');
- if(['Departed','Cancelled'].includes(visit.status)||visit.expiresAt&&Date.parse(visit.expiresAt)<=Date.now())throw new ApiError(409,'This visit is closed or expired. An arrival message will not be sent.');
+ if(['Departed','Cancelled'].includes(visit.status))throw new ApiError(409,'This visit is closed. An arrival message will not be sent.');
  const settings=await smsSettings(env);if(!settings.apiKeyEnc){await updateSms(env,id,'Not configured','Configure Africa’s Talking in SMS settings.');return;}
  const host=snapshot.data.people.find(p=>p.id===row.host_id);const phone=normalizedPhone(host?.phone);if(!phone){await updateSms(env,id,'Missing number','Add a valid international phone number for the host.');return;}
  const key=await unseal(env,settings.apiKeyEnc);

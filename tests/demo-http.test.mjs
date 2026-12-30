@@ -94,7 +94,11 @@ test('standalone demo starts, serves the interface and enforces the complete fou
  assert.equal(visit(admitted.body).status,'Inside');assert.equal(visit(admitted.body).receptionHandover.status,'Admitted');
  const pass=await call(path+'/pass','GET',null,reception);assert.equal(pass.status,200);assert.equal(pass.body.valid,true);assert.equal(pass.body.visitorCount,2);
  assert.equal((await call(path+'/checkout','POST',{revision:admitted.body.revision,gateId:'main-gate'},reception)).status,403);
- const checkedOut=await call(path+'/checkout','POST',{revision:admitted.body.revision,gateId:secondGate.id},newOfficer.cookie);
+ assert.equal((await call(path+'/checkout','POST',{revision:admitted.body.revision,gateId:secondGate.id},newOfficer.cookie)).status,409);
+ assert.equal((await call(path+'/departure-clearance','POST',{revision:admitted.body.revision},gate)).status,403);
+ const cleared=await call(path+'/departure-clearance','POST',{revision:admitted.body.revision},reception);assert.equal(cleared.status,200,JSON.stringify(cleared.body));assert.equal(visit(cleared.body).status,'Inside');assert.equal(visit(cleared.body).departureClearances[0].by,'reception@minib.example');
+ assert.equal((await call(path+'/pass','GET',null,reception)).body.status,'Cleared for departure');
+ const checkedOut=await call(path+'/checkout','POST',{revision:cleared.body.revision,gateId:secondGate.id},newOfficer.cookie);
  assert.equal(checkedOut.status,200,JSON.stringify(checkedOut.body));assert.equal(visit(checkedOut.body).status,'Departed');
  assert.equal(visit(checkedOut.body).departureDuty.guardName,'Test Gate Officer');
  assert.equal(visit(checkedOut.body).departureDuty.gateId,secondGate.id);

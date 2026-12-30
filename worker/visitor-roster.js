@@ -35,14 +35,19 @@ async function prepareRoster(env,input,user){
  return result;
 }
 async function rosterDecisions(env,user,visit,action,input){const alerts=[];for(const p of visit.companions||[]){alerts.push(...await opsDecision(env,user,{name:p.name,documentType:p.documentType,documentNumber:p.identityEnc?await unseal(env,p.identityEnc):'',locationId:opsLoc(visit),reference:visit.reference},action,input));}return alerts;}
-function applyRosterCheckout(v,input,at,duty){
- if(v.rosterVersion!==1){if(input.participantIds!==undefined)throw new ApiError(400,'Older groups have no individual roster; check out the whole group.');v.status='Departed';v.departure=at;v.departureDuty=duty;return;}
+function rosterCheckoutIds(v,input){
+ if(v.rosterVersion!==1){if(input.participantIds!==undefined)throw new ApiError(400,'Older groups have no individual roster; check out the whole group.');return ['group'];}
  const members=rosterMembers(v),remaining=members.filter(p=>!p.departure),ids=input.participantIds===undefined?remaining.map(p=>p.id):input.participantIds;
  if(!Array.isArray(ids)||!ids.length||ids.length>1000||new Set(ids).size!==ids.length||ids.some(id=>!members.some(p=>p.id===id)))throw new ApiError(400,'Select valid departing people.');
  const leaving=new Set(ids);if(ids.some(id=>members.find(p=>p.id===id).departure))throw new ApiError(409,'A selected person has already departed. Refresh the register.');
  for(const child of remaining.filter(p=>p.category==='Child')){
   if(leaving.has(child.id)!==leaving.has(child.guardianId))throw new ApiError(400,'A child and their recorded accompanying adult must depart together.');
  }
+ return ids;
+}
+function applyRosterCheckout(v,input,at,duty){
+ const ids=rosterCheckoutIds(v,input);
+ if(v.rosterVersion!==1){v.status='Departed';v.departure=at;v.departureDuty=duty;return;}
  for(const id of ids){if(id==='lead'){v.leadDeparture=at;v.leadDepartureDuty=duty;}else{const p=v.companions.find(p=>p.id===id);p.departure=at;p.departureDuty=duty;}}
  if(!rosterRemaining(v)){v.status='Departed';v.departure=at;v.departureDuty=duty;}
 }

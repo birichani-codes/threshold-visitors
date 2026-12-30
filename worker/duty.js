@@ -51,6 +51,7 @@ function dutyCounts(s,w,a,officer,until){
  }else if(a.role==='reception'){
   metrics.handoversReceived=visits.filter(v=>v.receptionHandover?.receivedBy===officer?.email&&within(v.receptionHandover?.receivedAt)).length;
   metrics.visitsAdmitted=visits.filter(v=>v.receptionHandover?.admittedBy===officer?.email&&within(v.receptionHandover?.admittedAt)).length;
+  metrics.peopleCleared=visits.reduce((n,v)=>n+(v.departureClearances||[]).filter(c=>c.by===officer?.email&&within(c.at)).reduce((sum,c)=>sum+(v.rosterVersion===1?c.participantIds.length:(v.visitorCount||1)),0),0);
  }
  for(const [key,rows] of Object.entries({rideRecords:moves.rides,truckRecords:moves.trucks,retainedRecords:moves.retained})){
   if(a.role==='weighbridge'&&key!=='truckRecords'||a.role==='reception'&&key!=='rideRecords')continue;
@@ -67,8 +68,8 @@ function dutyHandoverSnapshot(s,w,a){
  const loc=r=>opsLoc(r)===a.locationId,m=mvData(s);
  const incidents=s.incidents.filter(r=>loc(r)&&r.status!=='Closed'&&(a.role==='security'?r.gateId===a.gateId:r.station===a.station)).length;
  if(a.role==='weighbridge')return {openTrucks:m.trucks.filter(r=>loc(r)&&mvOpen(r)).length,suspendedTrucks:m.trucks.filter(r=>loc(r)&&r.status==='Suspended').length,incidents};
- if(a.role==='reception')return {waitingVisits:w.visits.filter(r=>loc(r)&&r.status==='Waiting').length,insideVisits:w.visits.filter(r=>loc(r)&&r.status==='Inside').length,pendingRides:m.rides.filter(r=>loc(r)&&mvOpen(r)).length,incidents};
- return {openVisits:w.visits.filter(r=>loc(r)&&r.gateId===a.gateId&&['Waiting','Inside'].includes(r.status)).length,openRides:m.rides.filter(r=>loc(r)&&r.gateId===a.gateId&&mvOpen(r)).length,openTrucks:m.trucks.filter(r=>loc(r)&&r.gateId===a.gateId&&mvOpen(r)).length,retainedVehicles:m.retained.filter(r=>loc(r)&&r.gateId===a.gateId&&mvOpen(r)).length,incidents};
+ if(a.role==='reception')return {waitingVisits:w.visits.filter(r=>loc(r)&&r.status==='Waiting').length,insideVisits:w.visits.filter(r=>loc(r)&&r.status==='Inside').length,clearedPeople:w.visits.filter(loc).reduce((n,v)=>n+clearedRemaining(v),0),visitsNeedingReview:w.visits.filter(r=>loc(r)&&visitNeedsReview(r)).length,pendingRides:m.rides.filter(r=>loc(r)&&mvOpen(r)).length,incidents};
+ return {openVisits:w.visits.filter(r=>loc(r)&&r.gateId===a.gateId&&['Waiting','Inside'].includes(r.status)).length,clearedPeople:w.visits.filter(r=>loc(r)&&r.gateId===a.gateId).reduce((n,v)=>n+clearedRemaining(v),0),visitsNeedingReview:w.visits.filter(r=>loc(r)&&r.gateId===a.gateId&&visitNeedsReview(r)).length,openRides:m.rides.filter(r=>loc(r)&&r.gateId===a.gateId&&mvOpen(r)).length,openTrucks:m.trucks.filter(r=>loc(r)&&r.gateId===a.gateId&&mvOpen(r)).length,retainedVehicles:m.retained.filter(r=>loc(r)&&r.gateId===a.gateId&&mvOpen(r)).length,incidents};
 }
 async function dutyView(env,u){
  const snap=await opsLoad(env),s=snap.data,d=dutyStore(s),staff=await dutyStaff(env),all=dutyEntries(s,staff),chief=opsAdmin(u),at=dutyTime();
@@ -79,7 +80,7 @@ async function dutyView(env,u){
  const incidents=s.incidents.filter(i=>chief||(i.duty?.actorId?i.duty.actorId===u.id:i.by===u.email)).map(i=>({id:i.id,reference:i.reference,title:i.title,description:i.description,severity:i.severity,status:i.status,reportedAt:i.reportedAt,by:i.by,locationId:i.locationId,station:i.station||s.gates.find(g=>g.id===i.gateId)?.name||'Gate',updates:i.updates||[]}));
  const candidates=chief?[]:all.filter(x=>x.userId!==u.id&&x.role===u.role&&opsOwnSite(u,x.locationId)&&x.available&&!x.cancelledAt&&Date.parse(x.endsAt)>at&&entries.some(a=>a.role===x.role&&a.locationId===x.locationId&&a.gateId===x.gateId)).map(({id,name,role,locationId,gateId,station,startsAt,endsAt})=>({id,name,role,locationId,gateId,station,startsAt,endsAt}));
  const w=chief?(await load(env)).data:null,m=mvData(s);
- const pending=chief?{incidents:s.incidents.filter(i=>i.status!=='Closed').length,emergencies:s.incidents.filter(i=>i.status!=='Closed'&&i.severity==='Emergency').length,reception:w.visits.filter(v=>v.status==='Waiting').length,trucks:m.trucks.filter(r=>mvOpen(r)).length,suspended:m.trucks.filter(r=>r.status==='Suspended').length,retained:m.retained.filter(r=>mvOpen(r)).length}:null;
+ const pending=chief?{incidents:s.incidents.filter(i=>i.status!=='Closed').length,emergencies:s.incidents.filter(i=>i.status!=='Closed'&&i.severity==='Emergency').length,reception:w.visits.filter(v=>v.status==='Waiting').length,visitsNeedingReview:w.visits.filter(v=>visitNeedsReview(v,at)).length,clearedPeople:w.visits.reduce((n,v)=>n+clearedRemaining(v),0),trucks:m.trucks.filter(r=>mvOpen(r)).length,suspended:m.trucks.filter(r=>r.status==='Suspended').length,retained:m.retained.filter(r=>mvOpen(r)).length}:null;
  return {revision:snap.revision,generatedAt:opsAt(),chief,entries,reports,handovers,incidents,candidates,enforcement:d.enforcement,pending,
   unread:chief?reports.filter(r=>!r.reviewedAt).length+incidents.filter(i=>i.status==='Open'&&i.severity==='Emergency').length:entries.filter(a=>!a.seen&&(Date.parse(a.endsAt)>at||a.cancelledAt)).length+handovers.filter(h=>h.toUserId===u.id&&!h.ackAt).length,
   templates:chief?d.templates:[],restDays:d.restDays.filter(r=>!r.revokedAt&&(chief||r.userId===u.id)),
