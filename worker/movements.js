@@ -32,11 +32,11 @@ function mvSnapshot(snap,u,workspace){
 async function mvRead(env,u){return mvSnapshot(await opsLoad(env),u,(await load(env)).data);}
 function mvNumber(v,label,max=1e9,optionalValue=false){if(optionalValue&&(v===null||v===undefined||v===''))return null;if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>max)throw new ApiError(400,'Enter a valid '+label+'.');return v;}
 async function mvIdentity(env,b,label='Driver'){
- const name=required(b.name,label+' name',100),documentType=opsEnum(b.documentType,['National ID','Passport','Other document'],label+' identification type');
+ const name=required(b.name,label+' name',100),documentType=opsEnum(b.documentType,identityDocumentTypes,label+' identification type');
  const documentNumber=required(b.documentNumber,label+' document number',30).toUpperCase();
  if(!(documentType==='National ID'?/^\d{5,16}$/:/^[A-Z0-9-]{4,30}$/).test(documentNumber))throw new ApiError(400,'Invalid '+label.toLowerCase()+' identification format.');
  if(b.identityChecked!==true||b.noticeGiven!==true)throw new ApiError(400,'Confirm physical document inspection and identification notice.');
- const documentExpiry=optional(b.documentExpiry,'Document expiry',10);if(documentExpiry&&(opsDay(documentExpiry,'document expiry')<dateKE(new Date())))throw new ApiError(400,'Identification document is expired.');
+ const documentExpiry=validateDocumentExpiry(documentType,b.documentExpiry);
  const phone=optional(b.phone,label+' contact',25);if(phone&&!normalizedPhone(phone))throw new ApiError(400,'Enter a valid contact number.');
  return {name,documentType,identityMasked:masked(documentNumber),identityEnc:await seal(env,documentNumber),identityHash:await opsIdentityHash(env,documentType,documentNumber),documentExpiry,phone:phone?normalizedPhone(phone):''};
 }

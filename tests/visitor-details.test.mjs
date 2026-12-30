@@ -31,3 +31,44 @@ test('dashboard and occupancy calculations count people and preserve legacy purp
  assert.equal(scope.visitPurpose({purpose:'Historic meeting'}),'Historic meeting');
  assert.equal(scope.visitPurpose({purposeCategory:'Other',purposeOther:'Delivery'}),'Other: Delivery');
 });
+
+test('visitor document expiry follows the selected identification type, independent of pass validity',async()=>{
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const future=new Date(Date.now()+10*86400000).toISOString().slice(0,10);
+ const past=new Date(Date.now()-10*86400000).toISOString().slice(0,10);
+ for(const [type,expiry,status] of [
+  ['National ID','',201],['National ID',today,201],['National ID',past,400],
+  ['Birth certificate','',201],['Birth certificate',future,400],
+  ['Passport','',400],['Passport',future,201],['Passport',past,400],
+  ['Driving licence','',400],['Driving licence',future,201],['Driving licence','2099-02-31',400],
+  ['Other document','',201],['Other document',future,201],['Other document','invalid',400],
+  ['Approved exception',future,400],
+ ]){
+  const env=context(),r=await registration(env,{documentType:type,documentNumber:type==='National ID'?'00012345':'QA-123456',documentExpiry:expiry,exceptionReason:'Test authorization'});
+  assert.equal(r.status,status,JSON.stringify({type,expiry,body:r.body}));
+  if(status===201){const visit=r.body.data.visits[0];assert.equal(visit.documentType,type);assert.equal(visit.documentExpiry,expiry);assert.ok(Date.parse(visit.expiresAt)>Date.now());}
+  else{assert.equal((await call(env)).body.revision,0);assert.equal((await call(env,'/api/sms')).body.messages.length,0);}
+  env.db.close();
+ }
+});
+
+test('document expiry control clears hidden dates and dynamically shows required or optional labels',()=>{
+ const source=readFileSync('ui/features/visitor-roster.js','utf8');
+ const scope={day:()=> '2099-01-01',now:()=>new Date()};vm.createContext(scope);vm.runInContext(source,scope);
+ const label={firstChild:{textContent:''}},input={closest:()=>label,value:'2099-05-23'};
+ for(const [type,disabled,required] of [['National ID',false,false],['Passport',false,true],['Birth certificate',true,false],['Driving licence',false,true],['Other document',false,false],['Approved exception',true,false]]){
+  input.value='2099-05-23';scope.configureDocumentExpiry(type,input);
+  assert.equal(label.hidden,disabled);assert.equal(input.disabled,disabled);assert.equal(input.required,required);assert.equal(input.value,disabled?'':'2099-05-23');assert.equal(input.min,'2099-01-01');assert.match(label.firstChild.textContent,required?/\*/:/if printed/);
+ }
+ scope.configureDocumentExpiry('Passport',input,true);assert.equal(input.disabled,true);assert.equal(input.required,false);
+});
+
+test('new document types remain screened against older generic watchlist entries, and vice versa',async()=>{
+ for(const [stored,submitted] of [['Other document','Birth certificate'],['Other document','Driving licence'],['Birth certificate','Other document'],['Driving licence','Other document']]){
+  const env=context(),ops=(await call(env,'/api/security/operations')).body;
+  const block=await call(env,'/api/security/operations','POST',{revision:ops.revision,operation:'restriction',locationId:'main',kind:'Person',name:'Test watchlist person',documentType:stored,documentNumber:'QA12345',level:'Blocked',startsAt:new Date(Date.now()-1000).toISOString(),endsAt:new Date(Date.now()+86400000).toISOString(),instructions:'Verify with supervisor',evidence:'Test restriction'});
+  assert.equal(block.status,200);
+  const r=await registration(env,{documentType:submitted,documentNumber:'QA12345',documentExpiry:submitted==='Driving licence'?new Date(Date.now()+86400000).toISOString().slice(0,10):''});assert.equal(r.status,403,JSON.stringify(r.body));
+  env.db.close();
+ }
+});

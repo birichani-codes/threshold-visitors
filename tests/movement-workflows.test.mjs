@@ -45,7 +45,7 @@ test('Ride-hailing personal, institutional, delivery and emergency scenarios pre
 test('Direct truck handover, weighing, rejection, suspension, clearance, photographs and gate exit',async t=>{
  const {call,get,action}=await make(t);
  const before=(await call('chief','/api/workspace')).body.data.visits.length;
- const r=await action('gate','trucks','register',truck({visitorCount:3,companions:[{id:'adult1',name:'Test Loader',category:'Adult',documentType:'Passport',documentNumber:'QA12345',identityChecked:true},{id:'child1',name:'Sample child',category:'Child',age:10,guardianId:'adult1'}]}));
+ const r=await action('gate','trucks','register',truck({visitorCount:3,companions:[{id:'adult1',name:'Test Loader',category:'Adult',documentType:'Passport',documentNumber:'QA12345',documentExpiry:FUTURE,identityChecked:true},{id:'child1',name:'Sample child',category:'Child',age:10,guardianId:'adult1'}]}));
  assert.equal(r.status,'Awaiting weighbridge');assert.equal(r.visitorCount,3);assert.equal(r.companions[1].guardianId,'adult1');
  assert.equal((await call('chief','/api/workspace')).body.data.visits.length,before,'truck bypasses reception');
  assert.equal((await get('reception')).data.trucks.length,0);assert.equal((await get('weigh')).data.trucks.length,1);
@@ -176,4 +176,16 @@ test('ad hoc destinations work with an empty directory, preserve gate/reception 
  const admitted=await call('reception','/api/workspace','PUT',body);assert.equal(admitted.status,200,JSON.stringify(admitted.body));
  const departed=await call('gate',path+'/checkout','POST',{revision:admitted.body.revision,gateId:'main-gate'});assert.equal(departed.status,200,JSON.stringify(departed.body));assert.equal(departed.body.data.visits[0].status,'Departed');
  const second=await call('gate','/api/visits','POST',{...input,revision:departed.body.revision,manualHost:'',manualDestination:'Reception enquiry'});assert.equal(second.status,201,JSON.stringify(second.body));assert.equal(second.body.data.visits[0].hostName,'Not specified');
+});
+
+test('vehicle and recurring registration requires applicable dates and rejects dates for birth certificates',async t=>{
+ const {action}=await make(t);
+ await action('gate','rides','register',ride({documentType:'Driving licence'}),null,400);
+ const valid=await action('gate','rides','register',ride({documentType:'Driving licence',documentExpiry:FUTURE}));
+ assert.equal(valid.driver.documentExpiry,FUTURE);
+ await action('gate','trucks','register',truck({documentType:'Passport'}),null,400);
+ await action('gate','trucks','register',truck({documentType:'Birth certificate',documentExpiry:FUTURE}),null,400);
+ const delivery=await action('gate','trucks','register',truck({documentType:'Birth certificate'}));assert.equal(delivery.driver.documentExpiry,'');
+ await action('chief','recurring','register',profile({documentType:'Passport'}),null,400);
+ const regular=await action('chief','recurring','register',profile({documentType:'Passport',documentExpiry:FUTURE}));assert.equal(regular.documentExpiry,FUTURE);
 });

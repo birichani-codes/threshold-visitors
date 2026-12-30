@@ -10,3 +10,14 @@ function required(value,label,max=100){if(typeof value!=='string'||!value.trim()
 function optional(value,label,max=100){if(value==null||value==='')return '';if(typeof value!=='string'||value.length>max)throw new ApiError(400,`${label} is too long.`);return value.trim();}
 function normalizedPhone(value){let p=String(value||'').replace(/[\s()-]/g,'');if(/^0[17]\d{8}$/.test(p))p='+254'+p.slice(1);else if(/^254[17]\d{8}$/.test(p))p='+'+p;if(!/^\+[1-9]\d{7,14}$/.test(p))return '';return p;}
 async function systemEvent(env,actor,action,visitId=null){await env.DB.prepare('INSERT INTO system_events (id, actor, action, visit_id, occurred_at) VALUES (?, ?, ?, ?, ?)').bind(crypto.randomUUID(),actor,action,visitId,new Date().toISOString()).run();}
+
+// Use the same inspection rules at every registration point; a printed date is
+// not applicable to birth certificates or approved identification exceptions.
+const identityDocumentTypes=['National ID','Birth certificate','Passport','Driving licence','Other document'];
+function validateDocumentExpiry(type,value,label='Document expiry'){
+ const expiry=optional(value,label,10),notApplicable=type==='Birth certificate'||type==='Approved exception';
+ if(notApplicable){if(expiry)throw new ApiError(400,label+' is not applicable to '+type+'.');return '';}
+ if(!expiry){if(type==='Passport'||type==='Driving licence')throw new ApiError(400,label+' is required for '+type+'.');return '';}
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(expiry)||!Number.isFinite(Date.parse(expiry+'T00:00:00Z'))||new Date(expiry+'T00:00:00Z').toISOString().slice(0,10)!==expiry||expiry<dateKE(new Date()))throw new ApiError(400,label+' is invalid or has passed.');
+ return expiry;
+}
