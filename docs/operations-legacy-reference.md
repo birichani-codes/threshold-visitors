@@ -1,3 +1,4 @@
+> Historical reference only: the production visitor workflow now uses event-based passes and reception clearance. See production-workflows.md for current rules.
 # Threshold private workspace
 
 Visitor reception app hosted as an owner-private Site, protected by ChatGPT sign-in. The existing audience is preserved.

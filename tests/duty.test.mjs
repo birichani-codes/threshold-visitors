@@ -42,7 +42,9 @@ test('station enforcement blocks reception and weighbridge mutations until atten
  const approved=await h.call('rec',path+'/response','POST',{revision:received.revision,response:'Approved',note:'Confirmed'});
  approved.data.visits.find(x=>x.id===v.visitId).status='Inside';
  const admitted=await h.call('rec','/api/workspace','PUT',approved);
- await h.call('gate',path+'/checkout','POST',{revision:admitted.revision,gateId:'main-gate'});
+ await h.call('gate',path+'/checkout','POST',{revision:admitted.revision,gateId:'main-gate'},409);
+ const cleared=await h.call('rec',path+'/departure-clearance','POST',{revision:admitted.revision,note:'Meeting completed'});assert.equal(cleared.data.visits.find(x=>x.id===v.visitId).departureClearances[0].stationShiftId,rec.id);
+ await h.call('gate',path+'/checkout','POST',{revision:cleared.revision,gateId:'main-gate'});
  const handled=await h.move('weigh','trucks','receive',{note:'Received truck'},truck.recordId);assert.equal(handled.data.trucks.find(x=>x.id===truck.recordId).history.at(-1).stationShiftId,weigh.id);
  await h.cmd('rec','report',{id:rec.id,summary:'Early',issues:'None',pending:'None'},409);
  await h.cmd('rec','out',{id:rec.id});await h.cmd('weigh','out',{id:weigh.id});

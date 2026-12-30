@@ -44,7 +44,7 @@ directory host and room or select **Enter destination manually**. For manual
 entry, the department, room, office, or receiving point is required; the
 person's name can be left blank if unknown. The actual selected gate establishes
 the visit's location and the server still checks the officer's duty, location
-access, identity, pass expiry, and restrictions. Reception must receive and
+access, identity, and restrictions. Reception must receive and
 approve the handover before admission. Manual entries do not create personnel
 records or queue SMS messages. Existing directory-based visits retain their
 normal SMS behavior. Authorized recurring visitors still must use their approved
@@ -52,4 +52,13 @@ directory destination; dedicated movement workflows remain separate.
 
 ### Identification document validity at registration
 
-The gate officer selects the actual document inspected. The same rules apply to the lead visitor, accompanying adults, ride-hailing and truck drivers, recurring profiles and authorized vehicle collectors. National ID and other documents have an optional expiry if printed; passport and driving licence require an actual, unexpired date; birth certificate and approved identification exception have no expiry input. The date is checked on the server against the Nairobi calendar date. Children's existing name, age and guardian workflow does not collect document numbers. The visitor pass expiry remains separate. Existing records remain unchanged; existing recurring profiles retain their registered document type for identity matching. Older watchlist restrictions recorded as Other document also match newly classified birth certificates and driving licences with the same document number, and vice versa, so officers may need to resolve a conservative match.
+The gate officer selects the actual document inspected. The same rules apply to the lead visitor, accompanying adults, ride-hailing and truck drivers, recurring profiles and authorized vehicle collectors. National ID and other documents have an optional expiry if printed; passport and driving licence require an actual, unexpired date; birth certificate and approved identification exception have no expiry input. The date is checked on the server against the Nairobi calendar date. Children's existing name, age and guardian workflow does not collect document numbers. Visitor passes are event-based and do not have a fixed expiry. Existing records remain unchanged; existing recurring profiles retain their registered document type for identity matching. Older watchlist restrictions recorded as Other document also match newly classified birth certificates and driving licences with the same document number, and vice versa, so officers may need to resolve a conservative match.
+
+### Event-based visitor pass and departure
+
+1. Gate registration records the arrival and sends the handover to reception. No predicted departure time is collected.
+2. Reception receives the handover, confirms the destination, and admits the visitor. The pass becomes valid.
+3. When the meeting ends and visitors return to reception, reception uses **Clear departure** to confirm the people leaving. The server records the officer, station assignment (if enforced), clearance time and optional remarks. Select individual members if a group separates; children and their recorded guardians must leave together.
+4. A gate officer uses **Gate checkout** to confirm physical departure of only the cleared people. Occupancy, valid passes for remaining members, and emergency roll call are updated only on physical checkout. Chief Security can perform either authorized action if covering a station.
+5. All open visits lasting 8 hours or crossing an EAT calendar date are flagged for in-app review on the dashboard and Chief Security duty summary. The alert does not expire the pass, cancel the visit or imply that anyone departed. Open arrivals, including cleared visitors, remain in shift handover and emergency roll call (waiting arrivals listed separately). Visitor PDF/CSV reports show reception clearance history and elapsed visit duration.
+6. Historical pass expiry dates remain stored for audit compatibility, but are ignored. Existing admitted visits may be cleared at reception without reconstructing a historical handover. Identity document expiry, recurring visitor authorization dates and restrictions are unchanged.

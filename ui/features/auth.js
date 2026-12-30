@@ -7,15 +7,16 @@ function staffActionAllowed(action){if(!currentStaff)return false;
   if(action?.startsWith('duty-')||['report-pdf','report-csv'].includes(action))return ['admin','security','reception','weighbridge'].includes(currentStaff.role);
   if(action?.startsWith('movement-'))return true;
   if(currentStaff.role==='weighbridge')return action==='staff-logout'||action?.startsWith('camera-')||action?.startsWith('real-');
-  if(['receive-handover','host-response','admit','cancel-visit'].includes(action))return staffCan(['admin','reception']);
+  if(['receive-handover','host-response','admit','cancel-visit','departure-clearance'].includes(action))return staffCan(['admin','reception']);
   if(['register','depart','quick-checkout'].includes(action))return staffCan(['admin','security']);
   if(['staff-create','staff-refresh'].includes(action))return staffCan(['admin']);
   if(currentStaff.role==='reception'&&(action?.startsWith('ops-')||action?.startsWith('fleet-')||action?.startsWith('camera-')))return action==='ops-photos'||action==='ops-photo-view';
  }
+ if(action==='departure-clearance')return false;
  if(action?.startsWith('camera-'))return staffCan(['admin','supervisor','security','reception','fleet']);if(action?.startsWith('summary-'))return staffCan(['admin','supervisor','security','reception','management']);
  if(action?.startsWith('ops-')){const a=action.slice(4);if(['location','gate','company','guard','access','admin-tab'].includes(a))return opsIsAdmin()||a==='admin-tab'&&opsIsManager();if(['shift','guard-status','restriction','restriction-revoke','incident-update','delegation'].includes(a))return opsIsManager();if(['goods','goods-step','incident','attendance','handover'].includes(a))return staffCan(['admin','supervisor','security','reception']);if(a==='decisions')return staffCan(['admin','supervisor','security','reception','management']);if(['roll-call','roll-export'].includes(a))return staffCan(['admin','supervisor','security','reception','management']);return currentStaff.role!=='host';}
  if(['person','room','sms-settings','staff-edit','staff-reset'].includes(action))return staffCan(['admin']);
- if(['extend-pass','reveal-identity','security-log'].includes(action))return staffCan(['admin','supervisor']);
+ if(['reveal-identity','security-log'].includes(action))return staffCan(['admin','supervisor']);
  if(['fleet-driver','fleet-vehicle'].includes(action))return staffCan(['admin','supervisor','fleet']);
  if(['fleet-depart','fleet-return','fleet-arrival','fleet-manual-location','fleet-start-sharing'].includes(action))return staffCan(['admin','supervisor','security','reception','fleet']);
  if(action==='host-response')return staffCan(['admin','supervisor','security','reception','host']);
